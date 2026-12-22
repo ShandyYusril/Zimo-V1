@@ -36,7 +36,46 @@ export const login = (email: string, password: string): Promise<string | null> =
 export const register = (nama: string, email: string, password: string): Promise<string | null> =>
   masuk('auth/register.php', { nama, email, password });
 
-// Login Google: ambil id_token dari akun Google, backend yang memverifikasi
+// Login Google di web: Google Identity Services dirender di komponen (lihat auth.tsx)
+export type GoogleWeb = {
+  accounts: {
+    id: {
+      initialize: (config: Record<string, any>) => void;
+      renderButton: (element: any, opsi: Record<string, any>) => void;
+    };
+  };
+};
+
+let janjiGoogle: Promise<GoogleWeb> | null = null;
+
+export const muatGoogleWeb = (): Promise<GoogleWeb> => {
+  const w = globalThis as any;
+  if (w.google?.accounts?.id) return Promise.resolve(w.google as GoogleWeb);
+  if (janjiGoogle != null) return janjiGoogle;
+  janjiGoogle = new Promise<GoogleWeb>((resolve, reject) => {
+    const d = w.document;
+    if (d == null) return reject(new Error('Bukan browser'));
+    const s = d.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.async = true;
+    s.defer = true;
+    s.onload = () => {
+      if (w.google?.accounts?.id) resolve(w.google as GoogleWeb);
+      else reject(new Error('Google Identity Services gagal dimuat'));
+    };
+    s.onerror = () => {
+      janjiGoogle = null;
+      reject(new Error('Google Identity Services gagal dimuat'));
+    };
+    d.head.appendChild(s);
+  });
+  return janjiGoogle;
+};
+
+export const loginGoogleToken = (idToken: string): Promise<string | null> =>
+  masuk('auth/google.php', { id_token: idToken });
+
+// Login Google native: ambil id_token dari akun Google, backend yang memverifikasi
 export const loginGoogle = async (): Promise<string | null> => {
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires

@@ -17,7 +17,8 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { GAMBAR } from '../assets';
 import { useApp } from '../context';
 import { t } from '../i18n';
-import { authState, login, loginGoogle, pulihkanSesi, register, sudahLogin } from '../services/auth';
+import { AppConfig } from '../services/api';
+import { authState, login, loginGoogle, loginGoogleToken, muatGoogleWeb, pulihkanSesi, register, sudahLogin } from '../services/auth';
 import { bahasaState, gantiBahasa } from '../services/bahasa';
 import { FONT, W } from '../theme';
 import { Aman, Bendera, BouncyTap, IkonNama, Input, T, Tombol } from '../ui';
@@ -160,6 +161,59 @@ const KolomAuth = ({
   );
 };
 
+// Tombol Google resmi (Google Identity Services) khusus web.
+// Native/Expo Go tetap memakai @react-native-google-signin/google-signin.
+const TombolGoogleWeb = ({
+  onToken,
+  onGagal,
+}: {
+  onToken: (token: string) => void;
+  onGagal: () => void;
+}) => {
+  const wadah = useRef<any>(null);
+  const tokenRef = useRef(onToken);
+  const gagalRef = useRef(onGagal);
+  tokenRef.current = onToken;
+  gagalRef.current = onGagal;
+
+  useEffect(() => {
+    let batal = false;
+    muatGoogleWeb()
+      .then((google) => {
+        if (batal || wadah.current == null) return;
+        google.accounts.id.initialize({
+          client_id: AppConfig.googleClientId,
+          ux_mode: 'popup',
+          itp_support: true,
+          callback: (res: any) => {
+            const token = res?.credential;
+            if (typeof token === 'string' && token.length > 0) tokenRef.current(token);
+            else gagalRef.current();
+          },
+        });
+        const el = wadah.current as any;
+        el.innerHTML = '';
+        google.accounts.id.renderButton(el, {
+          type: 'standard',
+          theme: 'outline',
+          size: 'large',
+          shape: 'pill',
+          text: 'continue_with',
+          logo_alignment: 'center',
+          width: 300,
+        });
+      })
+      .catch(() => {
+        if (!batal) gagalRef.current();
+      });
+    return () => {
+      batal = true;
+    };
+  }, []);
+
+  return <View ref={wadah} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }} />;
+};
+
 const AuthKerangka = ({
   judul,
   isi,
@@ -188,13 +242,21 @@ const AuthKerangka = ({
     return () => loop.stop();
   }, [melambai]);
 
-  const keGoogle = async () => {
+  const selesaiGoogle = async (janji: Promise<string | null>) => {
     if (loadingGoogle) return;
     setLoadingGoogle(true);
-    const error = await loginGoogle();
+    const error = await janji;
     setLoadingGoogle(false);
     if (error === null) return go(authState.user?.sudahSurvei ? 'home' : 'salam');
     if (error.length > 0) showSnack(error);
+  };
+
+  const keGoogle = () => {
+    void selesaiGoogle(loginGoogle());
+  };
+
+  const keGoogleToken = (token: string) => {
+    void selesaiGoogle(loginGoogleToken(token));
   };
 
   const translateY = melambai.interpolate({ inputRange: [0, 1], outputRange: [0, -8] });
@@ -214,28 +276,53 @@ const AuthKerangka = ({
             <View style={{ height: 12 }} />
             {isi}
             <View style={{ height: 14 }} />
-            <BouncyTap onTap={keGoogle}>
-              <View
-                style={{
-                  height: 48,
-                  backgroundColor: '#FFFFFF',
-                  borderRadius: 24,
-                  borderWidth: 1.5,
-                  borderColor: '#E0DDD0',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
+            {Platform.OS === 'web' ? (
+              <View style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
+                <TombolGoogleWeb
+                  onToken={keGoogleToken}
+                  onGagal={() => showSnack(t('google_gagal'))}
+                />
                 {loadingGoogle ? (
-                  <ActivityIndicator color={W.hijau} />
-                ) : (
-                  <T style={{ fontSize: 22, fontWeight: '800', color: '#4285F4' }}>G</T>
-                )}
-                <View style={{ width: 10 }} />
-                <T style={{ fontWeight: '600', fontSize: 14, color: W.teks }}>{t('login_google')}</T>
+                  <View
+                    style={{
+                      position: 'absolute',
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      bottom: 0,
+                      backgroundColor: 'rgba(255,255,255,0.75)',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <ActivityIndicator color={W.hijau} />
+                  </View>
+                ) : null}
               </View>
-            </BouncyTap>
+            ) : (
+              <BouncyTap onTap={keGoogle}>
+                <View
+                  style={{
+                    height: 48,
+                    backgroundColor: '#FFFFFF',
+                    borderRadius: 24,
+                    borderWidth: 1.5,
+                    borderColor: '#E0DDD0',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {loadingGoogle ? (
+                    <ActivityIndicator color={W.hijau} />
+                  ) : (
+                    <T style={{ fontSize: 22, fontWeight: '800', color: '#4285F4' }}>G</T>
+                  )}
+                  <View style={{ width: 10 }} />
+                  <T style={{ fontWeight: '600', fontSize: 14, color: W.teks }}>{t('login_google')}</T>
+                </View>
+              </BouncyTap>
+            )}
             <View style={{ height: 16 }} />
             <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
               <T style={{ color: W.abuTua, fontWeight: '600', fontSize: 13 }}>{tanyaAkun}</T>
