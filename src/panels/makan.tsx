@@ -7,6 +7,7 @@ import { useApp } from '../context';
 import { KotakDialog } from '../context';
 import { t } from '../i18n';
 import { daftarMakanan, kenaliMakanan, namaMakanan, simpanMakanan } from '../services/beranda';
+import { siapkanBase64Foto } from '../services/foto';
 import { FONT, W, judul } from '../theme';
 import type { BerandaModel, HasilMakan, Makanan } from '../types';
 import { BouncyTap, IkonNama, T, Tombol } from '../ui';
@@ -96,14 +97,14 @@ const FormMakan = ({ daftar, energiHariIni }: { daftar: Makanan[]; energiHariIni
       }
       const res =
         sumber === 'kamera'
-          ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.7, base64: true })
-          : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7, base64: true });
+          ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8, base64: false })
+          : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8, base64: false });
       if (res.canceled || !res.assets?.[0]) return;
       const aset = res.assets[0];
       setFoto(aset.uri);
-      const b64 = aset.base64 ?? null;
+      const b64 = await siapkanBase64Foto(aset.uri, aset.width, aset.height, 900, 0.65);
       setBase64(b64);
-      if (b64 != null) kenali(b64);
+      if (b64 != null) await kenali(b64);
       else showSnack(t('foto_gagal'));
     } catch {
       showSnack(t('foto_gagal'));

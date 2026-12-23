@@ -17,6 +17,7 @@ import { FOTO_MAKANAN } from '../assets';
 import { useApp } from '../context';
 import { t } from '../i18n';
 import { kenaliMakanan } from '../services/beranda';
+import { siapkanBase64Foto } from '../services/foto';
 import { hitungGiziItems, unggahInstan } from '../services/instan';
 import { FONT, W, judul } from '../theme';
 import type { CeritaInstan, Makanan } from '../types';
@@ -128,19 +129,20 @@ export const BuatInstan = ({
       }
       const res =
         sumber === 'kamera'
-          ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.55, base64: true })
-          : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.55, base64: true });
+          ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8, base64: false })
+          : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8, base64: false });
       if (res.canceled || !res.assets?.[0]) return;
       const aset = res.assets[0];
+      const b64 = await siapkanBase64Foto(aset.uri, aset.width, aset.height, 900, 0.6);
+      if (b64 == null) return showSnack(t('foto_gagal'));
       setFotoUri(aset.uri);
-      setBase64(aset.base64 ?? null);
+      setBase64(b64);
       setBaris([]);
       setBukanMakanan(false);
       setGalat(null);
       setManual(false);
       setCari('');
-      if (aset.base64 != null && aset.base64 !== '') await analisis(aset.base64);
-      else showSnack(t('foto_gagal'));
+      await analisis(b64);
     } catch {
       showSnack(t('foto_gagal'));
     }
