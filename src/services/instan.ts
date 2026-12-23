@@ -441,7 +441,7 @@ export const unggahInstan = async (input: InputUnggahInstan): Promise<CeritaInst
       foto: input.base64,
       caption: input.caption.trim(),
       items: bersih,
-    });
+    }, 30000);
     if (hasil.success !== true || hasil.instan == null) {
       throw new Error(String(hasil.message ?? pilihTeks('Gagal mengunggah instan', 'Failed to upload instan')));
     }

@@ -1,11 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const AppConfig = {
-  baseUrl: 'http://192.168.110.216/fluttergamezimo',
+  baseUrl: 'https://zimo-api.vercel.app',
   googleClientId: '474607458985-lu1pjm32e0fnm3tgce25voe53gs8t5vb.apps.googleusercontent.com',
   kunciToken: 'token',
   kunciBahasa: 'bahasa',
-  batasWaktuRequest: 10000,
+  batasWaktuRequest: 20000,
 };
 
 export type Hasil = Record<string, any>;
