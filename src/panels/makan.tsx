@@ -7,6 +7,7 @@ import { useApp } from '../context';
 import { KotakDialog } from '../context';
 import { t } from '../i18n';
 import { daftarMakanan, kenaliMakanan, namaMakanan, simpanMakanan } from '../services/beranda';
+import { SEHARI } from '../services/pramuat';
 import { siapkanBase64Foto } from '../services/foto';
 import { FONT, W, judul } from '../theme';
 import type { BerandaModel, HasilMakan, Makanan } from '../types';
@@ -317,6 +318,8 @@ export const MakanPanel = ({ data }: { data: BerandaModel }) => (
     judul={t('makan')}
   >
     <MuatData<Makanan[]>
+      kunci="makanan"
+      segar={SEHARI}
       ambil={daftarMakanan}
       builder={(daftar) => <FormMakan daftar={daftar} energiHariIni={Math.round(data.asupan.energi)} />}
     />

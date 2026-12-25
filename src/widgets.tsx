@@ -22,71 +22,96 @@ import { GAMBAR } from './assets';
 import { useApp } from './context';
 import { t } from './i18n';
 import { FONT, W, statusColor } from './theme';
+import { bacaCache, segarkan, ubahCache, umurCache } from './services/cache';
 import type { BerandaModel, PakaiBaju, SurveiModel } from './types';
 import { BouncyTap, IkonNama, T, Tombol } from './ui';
 
 // Memuat data async generik (loading, error + coba lagi). Data lama tetap tampil selama memuat ulang.
-// builder menerima muatUlang untuk dipanggil setelah data berubah. Dipakai di dalam panel/halaman
+// builder menerima muatUlang untuk dipanggil setelah data berubah, dan ubah untuk langsung mengganti
+// tampilan sebelum server menjawab. Dipakai di dalam panel/halaman.
+// kunci: simpan hasilnya supaya pembukaan berikutnya langsung tampil (diperbarui di belakang layar).
+// segar: selama umurnya masih di bawah ini (ms), server tidak ditanya lagi.
 export function MuatData<T>({
   ambil,
   builder,
   warnaLoading = W.hijauTua,
+  kunci,
+  basi,
+  segar = 0,
 }: {
   ambil: () => Promise<T>;
-  builder: (data: T, muatUlang: () => Promise<void>) => React.ReactNode;
+  builder: (data: T, muatUlang: () => Promise<void>, ubah: (fn: (data: T) => T) => void) => React.ReactNode;
   warnaLoading?: string;
+  kunci?: string;
+  basi?: (data: T) => T | null;
+  segar?: number;
 }) {
   const { showSnack } = useApp();
-  const [data, setData] = useState<T | null>(null);
-  const [ada, setAda] = useState(false);
+  const [awal] = useState(() => (kunci != null ? bacaCache<T>(kunci, basi) : null));
+  const [data, setData] = useState<T | null>(awal?.data ?? null);
+  const [ada, setAda] = useState(awal != null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [coba, setCoba] = useState(0);
   const ambilRef = useRef(ambil);
   ambilRef.current = ambil;
+  const dataRef = useRef<T | null>(data);
+  const adaRef = useRef(ada);
+  // Hanya jawaban terbaru yang dipakai, jawaban lama yang datang belakangan diabaikan
+  const nomor = useRef(0);
 
-  useEffect(() => {
-    let aktif = true;
-    setLoading(true);
-    ambilRef
-      .current()
-      .then((d) => {
-        if (!aktif) return;
+  const minta = useCallback(
+    async (paksa: boolean): Promise<string | null> => {
+      const n = ++nomor.current;
+      try {
+        const d = await (kunci != null ? segarkan(kunci, ambilRef.current, paksa) : ambilRef.current());
+        if (n !== nomor.current) return null;
+        dataRef.current = d;
+        adaRef.current = true;
         setData(() => d);
         setAda(true);
         setError(null);
-        setLoading(false);
-      })
-      .catch((e: any) => {
-        if (!aktif) return;
-        setError(String(e?.message ?? e).replace(/^Error: /, ''));
-        setLoading(false);
-      });
+        return null;
+      } catch (e: any) {
+        return n === nomor.current ? String(e?.message ?? e).replace(/^Error: /, '') : null;
+      }
+    },
+    [kunci],
+  );
+
+  useEffect(() => {
+    if (adaRef.current && kunci != null && umurCache(kunci) < segar) return;
+    setLoading(true);
+    minta(false).then((pesan) => {
+      if (pesan != null) {
+        if (adaRef.current) showSnack(pesan);
+        else setError(pesan);
+      }
+      setLoading(false);
+    });
     return () => {
-      aktif = false;
+      nomor.current++;
     };
   }, [coba]);
 
-  const muatUlang = useCallback(
-    () =>
-      new Promise<void>((resolve) => {
-        ambilRef
-          .current()
-          .then((d) => {
-            setData(() => d);
-            setAda(true);
-            setError(null);
-            resolve();
-          })
-          .catch((e: any) => {
-            showSnack(String(e?.message ?? e).replace(/^Error: /, ''));
-            resolve();
-          });
-      }),
-    [showSnack],
+  const muatUlang = useCallback(async () => {
+    const pesan = await minta(true);
+    if (pesan != null) showSnack(pesan);
+  }, [minta, showSnack]);
+
+  const ubah = useCallback(
+    (fn: (d: T) => T) => {
+      if (!adaRef.current) return;
+      nomor.current++;
+      const d = fn(dataRef.current as T);
+      dataRef.current = d;
+      setData(() => d);
+      if (kunci != null) ubahCache(kunci, d);
+    },
+    [kunci],
   );
 
-  if (ada) return <>{builder(data as T, muatUlang)}</>;
+  if (ada) return <>{builder(data as T, muatUlang, ubah)}</>;
   if (loading || !error) return <SpinnerTengah warna={warnaLoading} />;
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
@@ -554,33 +579,5 @@ export const PanelKerangka = ({
 };
 
 // Layar akhir semua game: kirim skor (0-10) ke server, tampilkan koin yang didapat
-export const HasilGame = ({ skor, onSelesai }: { skor: number; onSelesai: () => void }) => {
-  const [koin, setKoin] = useState<number | null>(null);
-  useEffect(() => {
-    let aktif = true;
-    import('./services/aktivitas').then((m) => {
-      m.selesaiGame(skor).then((n) => {
-        if (aktif) setKoin(n);
-      });
-    });
-    return () => {
-      aktif = false;
-    };
-  }, [skor]);
-  return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Image source={skor >= 6 ? GAMBAR.zimo_semangat : GAMBAR.zimo_sedih} style={{ height: 180 }} resizeMode="contain" />
-      <View style={{ height: 10 }} />
-      <T style={{ fontFamily: FONT.judul, fontSize: 46, lineHeight: 53, color: '#FFFFFF' }}>{`${skor} / 10`}</T>
-      <T style={{ color: '#FFFFFF', fontWeight: '700' }}>
-        {koin != null ? `🪙 ${t('dapat_koin', { n: String(koin) })}` : '...'}
-      </T>
-      <View style={{ height: 16 }} />
-      <Tombol onTap={onSelesai}>{t('selesai')}</Tombol>
-    </View>
-  );
-};
-
-// 20000 -> "20.000"
 export const formatKoin = (nilai: number): string =>
   nilai.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');

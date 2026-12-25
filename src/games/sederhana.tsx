@@ -1,16 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Path, Rect } from 'react-native-svg';
 
 import { useApp } from '../context';
 import { t } from '../i18n';
-import { makananSehat } from '../services/beranda';
-import { FONT, W, formatKoin, judul } from '../theme';
+import { makananSehat, namaMakanan } from '../services/beranda';
+import { W, formatKoin, judul } from '../theme';
 import type { Makanan } from '../types';
-import { BouncyTap, T, Tombol } from '../ui';
-import { HasilGame } from '../widgets';
-import { ZimoInteraktif } from '../zimo';
+import { BouncyTap, T } from '../ui';
+import { ZimoKarakter } from '../zimo';
+import { Arena, FotoMakanan, HasilGame, HudGame, Pop, SampulGame, TINTA, TombolArcade } from './desain';
+import { TEMA } from './latar';
 
 const acak = (n: number) => Math.floor(Math.random() * n);
 const kocok = <T,>(arr: T[]): T[] => {
@@ -28,6 +29,8 @@ export const SehatAtauTidak = ({ daftar, onSelesai }: { daftar: Makanan[]; onSel
   const ronde = 10;
   const soal = useMemo(() => kocok(daftar).slice(0, ronde), [daftar]);
   const total = Math.min(ronde, soal.length);
+  const [mulai, setMulai] = useState(false);
+  const [riwayat, setRiwayat] = useState<boolean[]>([]);
   const [i, setI] = useState(0);
   const [skor, setSkor] = useState(0);
   const [benar, setBenar] = useState<boolean | null>(null);
@@ -39,6 +42,7 @@ export const SehatAtauTidak = ({ daftar, onSelesai }: { daftar: Makanan[]; onSel
     if (benar != null || soal.length === 0) return;
     const ok = makananSehat(soal[i]) === sehat;
     setBenar(ok);
+    setRiwayat((r) => [...r, ok]);
     if (ok) setSkor((s) => s + 1);
     timer.current = setTimeout(() => {
       if (i < total - 1) {
@@ -53,48 +57,55 @@ export const SehatAtauTidak = ({ daftar, onSelesai }: { daftar: Makanan[]; onSel
     return <HasilGame skor={akhir} onSelesai={onSelesai} />;
   }
   if (soal.length === 0) return <View style={{ flex: 1 }} />;
+  if (!mulai) {
+    return <SampulGame kunci="sehat" judul={t('tanya_game')} hint={t('game_sehat_hint')} tombol={t('game_mulai_main')} onMulai={() => setMulai(true)} info={[{ ikon: 'quiz', teks: t('game_kuis_jumlah', { n: String(total) }) }]} />;
+  }
   const m = soal[i];
-  const tombol = (teks: string, warna: string, onTap: () => void) => (
-    <BouncyTap onTap={onTap} style={{ flex: 1 }}>
-      <View style={{ height: 54, borderRadius: 27, backgroundColor: warna, alignItems: 'center', justifyContent: 'center' }}>
-        <T style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 15 }}>{teks}</T>
-      </View>
-    </BouncyTap>
-  );
   return (
-    <View style={{ flex: 1, paddingHorizontal: 28, paddingBottom: 28 }}>
-      <T style={{ color: '#FFFFFF', fontWeight: '700', textAlign: 'center' }}>{`${i + 1} / ${total}`}</T>
-      <View style={{ height: 6 }} />
-      <T style={{ color: '#FFFFFF', fontWeight: '600', textAlign: 'center' }}>{t('tanya_game')}</T>
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <View
-          style={{
-            width: 190,
-            padding: 20,
-            alignItems: 'center',
-            borderRadius: 34,
-            backgroundColor: benar == null ? '#FFFFFF' : benar ? W.limau : '#FFB3B3',
-          }}
-        >
-          <T style={{ fontSize: 76 }}>{m.ikon}</T>
-          <T style={{ fontWeight: '800', fontSize: 17, textAlign: 'center' }}>{m.namaId}</T>
-        </View>
+    <View style={{ flex: 1, paddingHorizontal: 18, paddingBottom: 20 }}>
+      <View style={{ flexDirection: 'row', marginBottom: 10 }} accessibilityLabel={`${i + 1} / ${total}`}>
+        {soal.map((s, k) => (
+          <View key={s.id} style={{ flex: 1, height: 14, marginHorizontal: 2, borderRadius: 7, borderWidth: 2.5, borderColor: TINTA, backgroundColor: k < riwayat.length ? (riwayat[k] ? '#8BE08A' : '#FF7B7F') : k === i ? W.kuning : TEMA.sehat.gelap }} />
+        ))}
       </View>
+      <Arena kunci="sehat">
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Pop kunci={i}>
+            <View style={{ width: 232, paddingTop: 16, paddingBottom: 14, paddingHorizontal: 14, alignItems: 'center', borderRadius: 32, borderWidth: 4, borderColor: TINTA, backgroundColor: '#FFFFFF', transform: [{ rotate: i % 2 ? '2.5deg' : '-2.5deg' }] }}>
+              <FotoMakanan makanan={m} ukuran={184} sudut={24} />
+              <T style={{ ...judul(25, TINTA), textAlign: 'center', marginTop: 12 }} numberOfLines={1} adjustsFontSizeToFit>{namaMakanan(m)}</T>
+              {benar != null ? (
+                <View style={{ position: 'absolute', right: -22, top: -24 }}>
+                  <Pop kunci={`${i}-cap`}>
+                    <View style={{ width: 82, height: 82, borderRadius: 41, borderWidth: 4, borderColor: TINTA, backgroundColor: benar ? '#5FD07F' : '#F2444A', alignItems: 'center', justifyContent: 'center' }}>
+                      <MaterialIcons name={benar ? 'check' : 'close'} size={58} color="#FFFFFF" />
+                    </View>
+                  </Pop>
+                </View>
+              ) : null}
+            </View>
+          </Pop>
+        </View>
+      </Arena>
+      <T style={{ ...judul(18, '#FFFFFF'), textAlign: 'center', marginVertical: 10 }}>{t('tanya_game')}</T>
       <View style={{ flexDirection: 'row' }}>
-        {tombol(t('sehat'), W.hijau, () => jawab(true))}
-        <View style={{ width: 14 }} />
-        {tombol(t('kurang_sehat'), '#FF6B6B', () => jawab(false))}
+        <TombolArcade onTap={() => jawab(true)} ikon="thumb-up" ukuranTeks={17} warna="#8BE08A" sisi="#3F9A4A" tinggi={60} style={{ flex: 1 }}>{t('sehat')}</TombolArcade>
+        <View style={{ width: 12 }} />
+        <TombolArcade onTap={() => jawab(false)} ikon="thumb-down" ukuranTeks={17} warna="#FF8B7E" sisi="#B8443B" tinggi={60} style={{ flex: 1 }}>{t('kurang_sehat')}</TombolArcade>
       </View>
     </View>
   );
 };
 
 // ---------- Tangkap makanan jatuh 30 detik ----------
+type Efek = { id: number; x: number; y: number; bagus: boolean; umur: number };
 type Jatuh = { id: number; makanan: Makanan; x: number; y: number; kecepatan: number };
 
 export const GameTangkap = ({ daftar, onSelesai }: { daftar: Makanan[]; onSelesai: () => void }) => {
   const [, setTick] = useState(0);
+  const [mulai, setMulai] = useState(false);
   const items = useRef<Jatuh[]>([]);
+  const efek = useRef<Efek[]>([]);
   const tick = useRef(0);
   const poin = useRef(0);
   const seq = useRef(0);
@@ -106,8 +117,11 @@ export const GameTangkap = ({ daftar, onSelesai }: { daftar: Makanan[]; onSelesa
   daftarRef.current = daftar;
 
   useEffect(() => {
+    if (!mulai) return;
     timer.current = setInterval(() => {
       tick.current++;
+      for (const e of efek.current) e.umur++;
+      efek.current = efek.current.filter((e) => e.umur < 18);
       const { w, h } = ukuran.current;
       if (tick.current % 18 === 0) {
         const sehat = Math.random() < 0.5;
@@ -137,42 +151,64 @@ export const GameTangkap = ({ daftar, onSelesai }: { daftar: Makanan[]; onSelesa
     return () => {
       if (timer.current) clearInterval(timer.current);
     };
-  }, []);
+  }, [mulai]);
 
   const sisa = Math.max(0, 30 - Math.floor((tick.current * 40) / 1000));
   if (habis) return <HasilGame skor={skorAkhir} onSelesai={onSelesai} />;
+  if (!mulai) {
+    return <SampulGame kunci="tangkap" judul={t('game_tangkap_desc')} hint={t('tanya_tangkap')} tombol={t('game_mulai_main')} onMulai={() => setMulai(true)} info={[{ ikon: 'timer', teks: t('game_kuis_detik', { n: '30' }) }]} />;
+  }
   return (
-    <View style={{ flex: 1, paddingHorizontal: 20, paddingBottom: 20 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <T style={{ color: '#FFFFFF', fontWeight: '800' }}>{`${t('waktu')}: ${sisa}`}</T>
-        <T style={{ color: '#FFFFFF', fontWeight: '800' }}>{`${t('poin')}: ${poin.current}`}</T>
-      </View>
-      <View style={{ height: 4 }} />
-      <T style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '600', textAlign: 'center' }}>{t('tanya_tangkap')}</T>
-      <View style={{ height: 8 }} />
-      <View
-        style={{ flex: 1, borderRadius: 24, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.25)' }}
+    <View style={{ flex: 1, paddingHorizontal: 18, paddingBottom: 20 }}>
+      <HudGame sisa={sisa} total={30} poin={poin.current} />
+      <T style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '600', textAlign: 'center', marginBottom: 8 }}>{t('tanya_tangkap')}</T>
+      <Arena
+        kunci="tangkap"
         onLayout={(e) => {
           ukuran.current = { w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height };
         }}
       >
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 8, alignItems: 'center' }}>
+          <ZimoKarakter tinggi={116} gambar="zimo_semangat" />
+        </View>
         {items.current.map((it) => (
           <Pressable
             key={it.id}
             onPressIn={() => {
+              const bagus = makananSehat(it.makanan);
               items.current = items.current.filter((x) => x.id !== it.id);
-              poin.current += makananSehat(it.makanan) ? 1 : -1;
+              poin.current += bagus ? 1 : -1;
+              efek.current.push({ id: it.id, x: it.x, y: it.y, bagus, umur: 0 });
               setTick((x) => x + 1);
             }}
-            style={{ position: 'absolute', left: it.x, top: it.y, width: 64, height: 64, borderRadius: 32, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}
+            hitSlop={6}
+            style={{ position: 'absolute', left: it.x, top: it.y, transform: [{ rotate: `${Math.sin(it.y * 0.02 + it.id) * 14}deg` }] }}
           >
-            <T style={{ ...judul(36, W.teks), lineHeight: 42 }}>{it.makanan.ikon}</T>
+            <FotoMakanan makanan={it.makanan} ukuran={66} />
           </Pressable>
         ))}
-      </View>
+        {efek.current.map((e) => (
+          <View key={e.id} pointerEvents="none" style={{ position: 'absolute', left: e.x + 8, top: e.y - e.umur * 2, opacity: 1 - e.umur / 18 }}>
+            <View style={{ minWidth: 48, height: 40, paddingHorizontal: 9, borderRadius: 20, borderWidth: 3, borderColor: TINTA, backgroundColor: e.bagus ? W.kuning : '#FF7B7F', alignItems: 'center', justifyContent: 'center' }}>
+              <T style={judul(21, TINTA)}>{e.bagus ? '+1' : '-1'}</T>
+            </View>
+          </View>
+        ))}
+      </Arena>
     </View>
   );
 };
+
+// Punggung kartu: pola wajik dengan bintang
+const PunggungKartu = React.memo(() => (
+  <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">
+    <Rect width={100} height={100} fill="#F2444A" />
+    {[0, 1, 2, 3, 4].map((r) => [0, 1, 2, 3, 4].map((c) => <Path key={`${r}${c}`} d={`M${c * 25} ${r * 25 - 9} l9 9 l-9 9 l-9 -9 Z`} fill="#D9303A" />))}
+    <Rect x={9} y={9} width={82} height={82} rx={12} fill="none" stroke="#FFFFFF" strokeWidth={3} />
+    <Path d="M50 24 L57.4 41 L76 42.8 L62 55 L66.2 73 L50 63.4 L33.8 73 L38 55 L24 42.8 L42.6 41 Z" fill="#FFE600" stroke={TINTA} strokeWidth={3.5} strokeLinejoin="round" />
+  </Svg>
+));
+PunggungKartu.displayName = 'PunggungKartu';
 
 // ---------- Kartu ingatan: 6 pasang ----------
 export const GameKartu = ({ daftar, onSelesai }: { daftar: Makanan[]; onSelesai: () => void }) => {
@@ -180,13 +216,14 @@ export const GameKartu = ({ daftar, onSelesai }: { daftar: Makanan[]; onSelesai:
     const pilih = kocok(daftar).slice(0, 6);
     return kocok([...pilih, ...pilih]);
   }, [daftar]);
+  const [mulai, setMulai] = useState(false);
   const [terbuka, setTerbuka] = useState<number[]>([]);
   const [cocok, setCocok] = useState<number[]>([]);
   const [langkah, setLangkah] = useState(0);
   const kunci = useRef(false);
   const [habis, setHabis] = useState(false);
   const { width } = useWindowDimensions();
-  const kartuW = (width - 48 - 24) / 3;
+  const kartuW = (width - 36 - 20) / 3;
 
   useEffect(() => {
     if (terbuka.length < 2) return;
@@ -208,37 +245,45 @@ export const GameKartu = ({ daftar, onSelesai }: { daftar: Makanan[]; onSelesai:
   if (habis) return <HasilGame skor={clamp(16 - langkah, 1, 10)} onSelesai={onSelesai} />;
   if (kartu.length === 0) return <View style={{ flex: 1 }} />;
 
+  if (!mulai) {
+    return <SampulGame kunci="kartu" judul={t('game_kartu_desc')} hint={t('game_kartu_hint')} tombol={t('game_mulai_main')} onMulai={() => setMulai(true)} />;
+  }
+
   const buka = (i: number) => {
     if (kunci.current || terbuka.includes(i) || cocok.includes(i)) return;
     setTerbuka((tb) => (tb.length < 2 ? [...tb, i] : tb));
   };
 
   return (
-    <View style={{ flex: 1, paddingHorizontal: 24, paddingBottom: 24 }}>
-      <T style={{ color: '#FFFFFF', fontWeight: '800', textAlign: 'center' }}>{`${t('langkah')}: ${langkah}`}</T>
-      <View style={{ height: 12 }} />
-      <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+    <View style={{ flex: 1, paddingHorizontal: 18, paddingBottom: 20 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'center', marginBottom: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 3, borderColor: TINTA, backgroundColor: '#FFFBEF' }}>
+          <MaterialIcons name="touch-app" size={19} color={TINTA} />
+          <T style={{ ...judul(17, TINTA), marginLeft: 5 }}>{`${t('langkah')}: ${langkah}`}</T>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', height: 36, paddingHorizontal: 14, marginLeft: 8, borderRadius: 18, borderWidth: 3, borderColor: TINTA, backgroundColor: W.kuning }}>
+          <MaterialIcons name="style" size={19} color={TINTA} />
+          <T style={{ ...judul(17, TINTA), marginLeft: 5 }}>{`${cocok.length / 2} / ${kartu.length / 2}`}</T>
+        </View>
+      </View>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignContent: 'center' }}>
         {kartu.map((m, i) => {
-          const tampil = terbuka.includes(i) || cocok.includes(i);
+          const pas = cocok.includes(i);
+          const tampil = pas || terbuka.includes(i);
           return (
-            <BouncyTap key={i} onTap={() => buka(i)} style={{ width: kartuW, height: kartuW, marginBottom: 12 }}>
-              <View
-                style={{
-                  flex: 1,
-                  borderRadius: 20,
-                  borderWidth: 3,
-                  borderColor: '#FFFFFF',
-                  backgroundColor: cocok.includes(i) ? W.limau : tampil ? '#FFFFFF' : W.hijau,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {tampil ? (
-                  <T style={{ fontSize: 40 }}>{m.ikon}</T>
-                ) : (
-                  <T style={judul(40, '#FFFFFF')}>?</T>
-                )}
-              </View>
+            <BouncyTap key={i} onTap={() => buka(i)} style={{ width: kartuW, height: kartuW * 1.16, marginBottom: 10 }}>
+              <Pop kunci={tampil ? 1 : 0}>
+                <View style={{ height: kartuW * 1.16, borderRadius: 20, borderWidth: 3, borderColor: TINTA, overflow: 'hidden', backgroundColor: pas ? '#B9F08A' : '#FFFBEF', alignItems: 'center', justifyContent: 'center' }}>
+                  {tampil ? (
+                    <>
+                      <FotoMakanan makanan={m} ukuran={kartuW * 0.72} tepi={2.5} />
+                      <T style={{ color: TINTA, fontSize: 11.5, fontWeight: '700', marginTop: 5, marginHorizontal: 5 }} numberOfLines={1}>{namaMakanan(m)}</T>
+                    </>
+                  ) : (
+                    <PunggungKartu />
+                  )}
+                </View>
+              </Pop>
             </BouncyTap>
           );
         })}
@@ -260,8 +305,7 @@ export const GameBudget = ({ daftar, onSelesai }: { daftar: Makanan[]; onSelesai
   const [poin, setPoin] = useState(0);
   const [habis, setHabis] = useState(false);
   const { width } = useWindowDimensions();
-  const kartuW = (width - 36 - 10) / 2;
-  const kartuH = kartuW / 1.08;
+  const kartuW = (width - 36 - 20) / 3;
 
   const harga = (m: Makanan) => 4000 + ((m.id * 1700) % 8500) + (m.kategori === 'protein' ? 3500 : 0);
 
@@ -310,83 +354,64 @@ export const GameBudget = ({ daftar, onSelesai }: { daftar: Makanan[]; onSelesai
   if (habis) return <HasilGame skor={clamp(Math.round(poin / 2), 0, 10)} onSelesai={onSelesai} />;
 
   if (!mulai) {
-    return (
-      <View style={{ flex: 1, paddingHorizontal: 18, paddingBottom: 20 }}>
-        <ScrollView>
-          <View style={{ alignItems: 'center' }}>
-            <View style={{ width: 170, height: 170, alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ ...StyleSheet.absoluteFillObject, borderRadius: 85, backgroundColor: '#173963' }} />
-              <View style={{ position: 'absolute', top: 24, right: 15, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, borderWidth: 2, borderColor: W.teks, backgroundColor: W.kuning }}>
-                <T style={{ fontWeight: '900', fontSize: 10 }}>Rp 12k</T>
-              </View>
-              <View style={{ position: 'absolute', bottom: 24, left: 12, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, borderWidth: 2, borderColor: W.teks, backgroundColor: W.kuning }}>
-                <T style={{ fontWeight: '900', fontSize: 10 }}>Rp 8k</T>
-              </View>
-              <ZimoInteraktif tinggi={138} />
-            </View>
-            <View style={{ height: 4 }} />
-            <T style={judul(25, W.kuning)}>{t('game_budget_intro')}</T>
-            <View style={{ height: 8 }} />
-            <T style={{ color: '#FFFFFF', fontSize: 12.5, lineHeight: 18.1, fontWeight: '600', textAlign: 'center' }}>{t('game_budget_hint')}</T>
-          </View>
-        </ScrollView>
-        <Tombol onTap={mulaiGame} warna={W.kuning} warnaTeks={W.hijauTua} ikon="shopping-basket" style={{ alignSelf: 'stretch' }}>
-          {t('game_budget_mulai')}
-        </Tombol>
-      </View>
-    );
+    return <SampulGame kunci="budget" judul={t('game_budget_intro')} hint={t('game_budget_hint')} tombol={t('game_budget_mulai')} ikon="shopping-basket" onMulai={mulaiGame} />;
   }
 
+  const sisaUang = Math.max(0, budget - terpakai);
   return (
     <View style={{ flex: 1, paddingHorizontal: 18, paddingBottom: 20 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <View style={{ width: 76, height: 76 }}>
-          <ZimoInteraktif tinggi={65} />
-        </View>
-        <View style={{ width: 8 }} />
-        <View style={{ flex: 1 }}>
-          <T style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>{`${t('game_budget')} ${rondeSekarang + 1}/${ronde}`}</T>
-          <View style={{ height: 4 }} />
-          <View style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 18, backgroundColor: W.kuning }}>
-            <T style={{ color: W.hijauTua, fontWeight: '900', fontSize: 12 }}>{`${t('game_budget_sisa')}: Rp ${formatKoin(Math.max(0, budget - terpakai))}`}</T>
+      <HudGame poin={poin}>
+        <View style={{ flex: 1, height: 34, marginLeft: 8, borderRadius: 17, borderWidth: 3, borderColor: TINTA, backgroundColor: '#FFFBEF', overflow: 'hidden', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${(sisaUang / budget) * 100}%`, backgroundColor: '#8BE08A' }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+            <MaterialIcons name="account-balance-wallet" size={18} color={TINTA} />
+            <T style={{ ...judul(16, TINTA), marginLeft: 5 }}>{`Rp ${formatKoin(sisaUang)}`}</T>
           </View>
         </View>
-      </View>
-      <View style={{ height: 5 }} />
-      <T style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '600', textAlign: 'center' }}>{t('game_budget_pilih')}</T>
-      <View style={{ height: 8 }} />
-      <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+        <T style={{ ...judul(17, '#FFFFFF'), marginLeft: 10 }}>{`${rondeSekarang + 1}/${ronde}`}</T>
+      </HudGame>
+      <Arena kunci="budget" tinggi={168}>
+        <View pointerEvents="none" style={{ position: 'absolute', left: 8, bottom: 6 }}>
+          <ZimoKarakter tinggi={122} gambar={dipilih.length === 3 ? 'zimo_semangat' : 'zimo_normal'} />
+        </View>
+        <View style={{ position: 'absolute', left: 92, right: 10, bottom: 14, height: 92, borderRadius: 22, borderWidth: 3, borderColor: TINTA, backgroundColor: '#E3A862', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly' }}>
+          {[0, 1, 2].map((k) =>
+            dipilih[k] ? (
+              <Pop key={k} kunci={dipilih[k].id}>
+                <FotoMakanan makanan={dipilih[k]} ukuran={64} />
+              </Pop>
+            ) : (
+              <View key={k} style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 2.5, borderStyle: 'dashed', borderColor: '#7E4A26', backgroundColor: 'rgba(126,74,38,0.2)', alignItems: 'center', justifyContent: 'center' }}>
+                <T style={judul(24, '#7E4A26')}>+</T>
+              </View>
+            ),
+          )}
+        </View>
+      </Arena>
+      <T style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700', textAlign: 'center', marginVertical: 9 }}>{t('game_budget_pilih')}</T>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignContent: 'flex-start' }}>
         {pilihan.map((m) => {
           const dip = dipilih.some((d) => d.id === m.id);
+          const mahal = !dip && harga(m) > sisaUang;
           return (
-            <BouncyTap key={m.id} onTap={() => (dip ? hapus(m) : pilih(m))} style={{ width: kartuW, height: kartuH, marginBottom: 10 }}>
-              <View
-                style={{
-                  flex: 1,
-                  padding: 8,
-                  borderRadius: 20,
-                  borderWidth: 3,
-                  borderColor: dip ? W.kuning : 'transparent',
-                  backgroundColor: dip ? W.limau : '#FFFFFF',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <T style={{ fontSize: 38 }}>{m.ikon}</T>
-                <T style={{ fontWeight: '800', fontSize: 11 }} numberOfLines={1}>
-                  {m.namaId}
+            <BouncyTap key={m.id} onTap={() => (dip ? hapus(m) : pilih(m))} style={{ width: kartuW, marginBottom: 10 }}>
+              <View style={{ paddingTop: 9, borderRadius: 20, borderWidth: 3, borderColor: TINTA, backgroundColor: dip ? W.kuning : '#FFFBEF', alignItems: 'center', overflow: 'hidden' }}>
+                <FotoMakanan makanan={m} ukuran={kartuW * 0.66} sudut={16} tepi={2.5} />
+                <T style={{ color: TINTA, fontWeight: '700', fontSize: 12, marginVertical: 5, marginHorizontal: 4 }} numberOfLines={1}>
+                  {namaMakanan(m)}
                 </T>
-                <View style={{ height: 3 }} />
-                <T style={{ color: W.hijauTua, fontWeight: '800', fontSize: 11 }}>{`Rp ${Math.floor(harga(m) / 1000)}k`}</T>
+                <View style={{ alignSelf: 'stretch', height: 28, borderTopWidth: 3, borderColor: TINTA, backgroundColor: mahal ? '#FF8B7E' : '#8BE08A', alignItems: 'center', justifyContent: 'center' }}>
+                  <T style={judul(15, TINTA)}>{`Rp ${formatKoin(harga(m))}`}</T>
+                </View>
               </View>
             </BouncyTap>
           );
         })}
       </ScrollView>
       <View style={{ height: 8 }} />
-      <Tombol onTap={dipilih.length === 3 ? selesaiRonde : undefined} disabled={dipilih.length !== 3} style={{ alignSelf: 'stretch' }}>
+      <TombolArcade onTap={selesaiRonde} disabled={dipilih.length !== 3} ikon="shopping-basket">
         {`${t('selesai')} (${dipilih.length}/3)`}
-      </Tombol>
+      </TombolArcade>
     </View>
   );
 };

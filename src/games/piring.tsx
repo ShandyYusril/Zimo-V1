@@ -1,14 +1,13 @@
 ﻿import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 
 import { pilihTeks, t } from '../i18n';
 import { bunyiKlik } from '../services/suara';
-import { FONT, W, judul } from '../theme';
+import { namaMakanan } from '../services/beranda';
+import { W, judul } from '../theme';
 import type { Makanan } from '../types';
-import { BouncyTap, T, Tombol } from '../ui';
-import { HasilGame } from '../widgets';
-import { ZimoInteraktif } from '../zimo';
+import { BouncyTap, T } from '../ui';
+import { Arena, FotoMakanan, HasilGame, HudGame, PapanMisi, Pop, SampulGame, TINTA, TombolArcade } from './desain';
 
 type Misi = { judulId: string; judulEn: string; petunjukId: string; petunjukEn: string; ikon: string; kategori: string[] };
 const MISI: Misi[] = [
@@ -141,42 +140,20 @@ export const PiringPelangi = ({ daftar, onSelesai }: { daftar: Makanan[]; onSele
   if (habis) return <HasilGame skor={Math.min(10, Math.max(0, Math.round((st.poin / (MISI.length * 9)) * 10)))} onSelesai={onSelesai} />;
 
   if (!mulai) {
-    const badge = (ikon: string, teks: string) => (
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.16)' }}>
-        <T style={{ fontSize: 14 }}>{ikon}</T>
-        <View style={{ width: 3 }} />
-        <T style={{ color: '#FFFFFF', fontSize: 9.5, fontWeight: '700' }}>{teks}</T>
-      </View>
-    );
     return (
-      <View style={{ flex: 1, paddingHorizontal: 18, paddingBottom: 20 }}>
-        <ScrollView>
-          <View style={{ alignItems: 'center' }}>
-            <View style={{ height: 168, alignSelf: 'stretch', borderRadius: 30, backgroundColor: '#FFD27A', alignItems: 'center', justifyContent: 'center' }}>
-              <T style={{ position: 'absolute', left: 22, top: 22, fontSize: 32 }}>🥕</T>
-              <T style={{ position: 'absolute', right: 26, top: 34, fontSize: 34 }}>🍎</T>
-              <T style={{ position: 'absolute', left: 45, bottom: 26, fontSize: 30 }}>🥦</T>
-              <T style={{ position: 'absolute', right: 44, bottom: 23, fontSize: 30 }}>💧</T>
-              <ZimoInteraktif tinggi={132} />
-            </View>
-            <View style={{ height: 8 }} />
-            <T style={judul(26, W.kuning)}>{t('game_piring_intro')}</T>
-            <View style={{ height: 7 }} />
-            <T style={{ color: '#FFFFFF', fontSize: 12.5, lineHeight: 18.1, fontWeight: '600', textAlign: 'center' }}>{t('game_piring_hint')}</T>
-            <View style={{ height: 12 }} />
-            <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
-              {badge('⏱️', t('game_piring_detik'))}
-              <View style={{ width: 8 }} />
-              {badge('🔥', t('game_piring_ronde'))}
-              <View style={{ width: 8 }} />
-              {badge('⭐', t('game_piring_combo_label'))}
-            </View>
-          </View>
-        </ScrollView>
-        <Tombol onTap={mulaiGame} warna={W.kuning} warnaTeks={W.hijauTua} ikon="restaurant" style={{ alignSelf: 'stretch' }}>
-          {t('game_piring_mulai')}
-        </Tombol>
-      </View>
+      <SampulGame
+        kunci="piring"
+        judul={t('game_piring_intro')}
+        hint={t('game_piring_hint')}
+        tombol={t('game_piring_mulai')}
+        ikon="restaurant"
+        onMulai={mulaiGame}
+        info={[
+          { ikon: 'timer', teks: t('game_piring_detik') },
+          { ikon: 'flag', teks: t('game_piring_ronde') },
+          { ikon: 'local-fire-department', teks: t('game_piring_combo_label') },
+        ]}
+      />
     );
   }
 
@@ -184,87 +161,49 @@ export const PiringPelangi = ({ daftar, onSelesai }: { daftar: Makanan[]; onSele
   const terpilihMakanan = [...st.terpilih].map((i) => st.tangan[i]).filter(Boolean);
   const kartuW = (width - 36 - 14) / 3;
   const kartuH = kartuW / 0.9;
-  const status = (teks: string, warna: string, emoji: string) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 9, paddingVertical: 5, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)' }}>
-      <T style={{ fontSize: 15, color: warna }}>{emoji}</T>
-      <View style={{ width: 4 }} />
-      <T style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>{teks}</T>
-    </View>
-  );
-
   return (
     <View style={{ flex: 1, paddingHorizontal: 18, paddingBottom: 20 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 9, paddingVertical: 5, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)' }}>
-          <T style={{ fontSize: 14 }}>🚩</T>
-          <T style={{ color: W.kuning, fontWeight: '900', fontSize: 12, marginLeft: 4 }}>{`${st.ronde + 1}/${MISI.length}`}</T>
-        </View>
-        <View style={{ width: 7 }} />
-        {status(String(st.poin), W.limau, '⭐')}
-        {st.combo > 0 ? (
-          <>
-            <View style={{ width: 7 }} />
-            {status(`x${st.combo}`, W.oranye, '🔥')}
-          </>
-        ) : null}
-        <View style={{ flex: 1 }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 9, paddingVertical: 5, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)' }}>
-          <T style={{ fontSize: 14 }}>⏱️</T>
-          <T style={{ color: st.sisa <= 5 ? W.merah : W.kuning, fontWeight: '900', fontSize: 12, marginLeft: 4 }}>{String(st.sisa)}</T>
-        </View>
-      </View>
-      <View style={{ height: 7 }} />
-      <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.16)', flexDirection: 'row', alignItems: 'center' }}>
-        <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: W.kuning, alignItems: 'center', justifyContent: 'center' }}>
-          <T style={{ fontSize: 24 }}>{misi.ikon}</T>
-        </View>
-        <View style={{ width: 9 }} />
-        <View style={{ flex: 1 }}>
-          <T style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}>{pilihTeks(misi.judulId, misi.judulEn)}</T>
-          <T style={{ color: 'rgba(255,255,255,0.7)', fontSize: 10.5, fontWeight: '600' }} numberOfLines={1}>{pilihTeks(misi.petunjukId, misi.petunjukEn)}</T>
-        </View>
-        <View style={{ width: 6 }} />
-        <T style={{ color: W.kuning, fontWeight: '800', fontSize: 10 }}>{`${misi.kategori.length} ${t('game_piring_warna')}`}</T>
-      </View>
-      <View style={{ height: 7 }} />
-      <View style={{ height: 108, borderRadius: 24, borderWidth: 3, borderColor: '#FFFFFF', backgroundColor: '#E0EBC9', alignItems: 'center', justifyContent: 'center' }}>
-        <T style={{ color: W.hijauTua, fontWeight: '800', fontSize: 10 }}>{t('game_piring_piring')}</T>
-        <View style={{ height: 4 }} />
-        <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
-          {[0, 1, 2].map((index) => (
-            <View
-              key={index}
-              style={{
-                marginHorizontal: 5,
-                width: 55,
-                height: 55,
-                borderRadius: 28,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: index < terpilihMakanan.length ? '#FFFFFF' : 'rgba(255,255,255,0.45)',
-                borderWidth: 2,
-                borderColor: index < terpilihMakanan.length ? W.hijau : '#FFFFFF',
-              }}
-            >
-              {index < terpilihMakanan.length ? (
-                <T style={{ fontSize: 28 }}>{terpilihMakanan[index].ikon}</T>
-              ) : (
-                <T style={{ color: W.hijau, fontSize: 24, fontWeight: '900' }}>+</T>
+      <HudGame sisa={st.sisa} total={DURASI} poin={st.poin} combo={st.combo} />
+      <Pop kunci={st.ronde}>
+        <PapanMisi
+          kunci="piring"
+          emoji={misi.ikon}
+          judul={pilihTeks(misi.judulId, misi.judulEn)}
+          isi={pilihTeks(misi.petunjukId, misi.petunjukEn)}
+          kanan={<T style={{ ...judul(17, W.kuning), marginHorizontal: 6 }}>{`${st.ronde + 1}/${MISI.length}`}</T>}
+        />
+      </Pop>
+      <Arena kunci="piring" tinggi={148}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 268, height: 116, borderRadius: 58, borderWidth: 3, borderColor: TINTA, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ position: 'absolute', left: 9, right: 9, top: 9, bottom: 9, borderRadius: 48, backgroundColor: '#E9F2F5' }} />
+            <View style={{ flexDirection: 'row' }}>
+              {[0, 1, 2].map((index) =>
+                index < terpilihMakanan.length ? (
+                  <Pop key={index} kunci={terpilihMakanan[index].id} style={{ marginHorizontal: 5 }}>
+                    <FotoMakanan makanan={terpilihMakanan[index]} ukuran={66} />
+                  </Pop>
+                ) : (
+                  <View key={index} style={{ marginHorizontal: 5, width: 66, height: 66, borderRadius: 33, borderWidth: 2.5, borderStyle: 'dashed', borderColor: '#8FA6AF', alignItems: 'center', justifyContent: 'center' }}>
+                    <T style={judul(26, '#8FA6AF')}>+</T>
+                  </View>
+                ),
               )}
             </View>
-          ))}
+          </View>
         </View>
-      </View>
-      {st.feedback != null ? (
-        <>
-          <View style={{ height: 4 }} />
-          <T style={{ color: st.bagus ? W.kuning : '#FFFFFF', fontWeight: '800', fontSize: 13, textAlign: 'center' }}>{st.feedback}</T>
-        </>
-      ) : null}
-      <View style={{ height: 4 }} />
-      <T style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '700' }}>{t('game_piring_pilih')}</T>
-      <View style={{ height: 4 }} />
-      <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+        {st.feedback != null ? (
+          <View pointerEvents="none" style={{ position: 'absolute', left: 10, right: 10, top: 8, alignItems: 'center' }}>
+            <Pop kunci={st.feedback}>
+              <View style={{ paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16, borderWidth: 3, borderColor: TINTA, backgroundColor: st.bagus ? W.kuning : '#FFFFFF' }}>
+                <T style={{ ...judul(16, TINTA), textAlign: 'center' }}>{st.feedback}</T>
+              </View>
+            </Pop>
+          </View>
+        ) : null}
+      </Arena>
+      <T style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700', textAlign: 'center', marginVertical: 8 }}>{t('game_piring_pilih')}</T>
+      <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignContent: 'flex-start' }}>
         {st.tangan.map((m, index) => {
           const dip = st.terpilih.has(index);
           return (
@@ -281,38 +220,31 @@ export const PiringPelangi = ({ daftar, onSelesai }: { daftar: Makanan[]; onSele
             >
               <View
                 style={{
-                  flex: 1,
-                  paddingHorizontal: 4,
-                  paddingTop: 6,
-                  paddingBottom: 4,
-                  borderRadius: 16,
-                  borderWidth: 2,
-                  borderColor: dip ? '#FFFFFF' : 'transparent',
-                  backgroundColor: dip ? W.kuning : '#FFFFFF',
+                  height: kartuH,
+                  paddingHorizontal: 5,
+                  borderRadius: 18,
+                  borderWidth: 3,
+                  borderColor: TINTA,
+                  backgroundColor: dip ? W.kuning : '#FFFBEF',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <T style={{ fontSize: 29 }}>{m.ikon}</T>
-                <View style={{ height: 2 }} />
-                <T style={{ color: W.teks, fontSize: 9.5, fontWeight: '800', textAlign: 'center' }} numberOfLines={1}>{m.namaId}</T>
-                {dip ? <T style={{ color: W.hijauTua, fontSize: 12, fontWeight: '900' }}>✔</T> : null}
+                <FotoMakanan makanan={m} ukuran={kartuW * 0.62} tepi={2.5} />
+                <T style={{ color: TINTA, fontSize: 11.5, fontWeight: '700', textAlign: 'center', marginTop: 5 }} numberOfLines={1}>{namaMakanan(m)}</T>
               </View>
             </BouncyTap>
           );
         })}
       </ScrollView>
       <View style={{ height: 7 }} />
-      <Tombol
+      <TombolArcade
         onTap={st.terpilih.size === 0 || st.memproses ? undefined : sajikan}
         disabled={st.terpilih.size === 0 || st.memproses}
-        warna={W.limau}
-        warnaTeks={W.hijauTua}
         ikon="check-circle"
-        style={{ alignSelf: 'stretch' }}
       >
         {t('game_piring_sajikan')}
-      </Tombol>
+      </TombolArcade>
     </View>
   );
 };

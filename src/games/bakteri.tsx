@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { PanResponder, ScrollView, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { PanResponder, View } from 'react-native';
+import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 
 import { t } from '../i18n';
 import { W, judul } from '../theme';
-import { T, Tombol } from '../ui';
-import { HasilGame } from '../widgets';
+import { T } from '../ui';
+import { Arena, HasilGame, HudGame, Pop, SampulGame, TINTA } from './desain';
+import { TEMA } from './latar';
 import { ZimoKarakter } from '../zimo';
 
 type Jenis = 'merah' | 'hijau' | 'ungu' | 'kuning';
@@ -246,43 +246,17 @@ export const GameBakteri = ({ onSelesai }: { onSelesai: () => void }) => {
   if (habis) return <HasilGame skor={Math.min(10, Math.max(0, Math.round(st.poin / 3)))} onSelesai={onSelesai} />;
 
   if (!mulai) {
-    const legend = (jenis: Jenis, label: string) => (
-      <View style={{ alignItems: 'center', marginHorizontal: 6 }}>
-        <Bakteri jenis={jenis} ukuran={44} />
-        <View style={{ height: 2 }} />
-        <T style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 10 }}>{`${SPEC[jenis].huruf}  +${label}p`}</T>
-      </View>
-    );
     return (
-      <View style={{ flex: 1, paddingHorizontal: 18, paddingBottom: 20 }}>
-        <ScrollView>
-          <View style={{ alignItems: 'center' }}>
-            <View style={{ height: 4 }} />
-            <View style={{ width: 170, height: 170, alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ position: 'absolute', width: 170, height: 170, borderRadius: 85, backgroundColor: '#173963' }} />
-              <View style={{ position: 'absolute', top: 22, left: 17 }}><Bakteri jenis="merah" ukuran={44} /></View>
-              <View style={{ position: 'absolute', top: 48, right: 14 }}><Bakteri jenis="ungu" ukuran={44} /></View>
-              <View style={{ position: 'absolute', bottom: 21, left: 14 }}><Bakteri jenis="hijau" ukuran={44} /></View>
-              <ZimoKarakter tinggi={138} gambar="zimo_semangat" />
-              <View style={{ position: 'absolute', right: 29, bottom: 58 }}><Blaster /></View>
+      <SampulGame kunci="bakteri" judul={t('game_bakteri_intro')} hint={t('game_bakteri_hint')} tombol={t('game_bakteri_mulai')} ikon="bolt" onMulai={mulaiGame}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 12, paddingVertical: 9, borderRadius: 18, backgroundColor: TEMA.bakteri.gelap }}>
+          {JENIS.map((j) => (
+            <View key={j} style={{ alignItems: 'center' }}>
+              <Bakteri jenis={j} ukuran={46} />
+              <T style={{ ...judul(15, '#FFFFFF'), marginTop: 2 }}>{`+${SPEC[j].poin}`}</T>
             </View>
-            <View style={{ height: 2 }} />
-            <T style={{ ...judul(25, W.kuning), textAlign: 'center' }}>{t('game_bakteri_intro')}</T>
-            <View style={{ height: 8 }} />
-            <T style={{ color: '#FFFFFF', fontSize: 12.5, lineHeight: 18.1, fontWeight: '600', textAlign: 'center' }}>{t('game_bakteri_hint')}</T>
-            <View style={{ height: 14 }} />
-            <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
-              {legend('merah', '1')}
-              {legend('hijau', '2')}
-              {legend('ungu', '2')}
-              {legend('kuning', '3')}
-            </View>
-          </View>
-        </ScrollView>
-        <Tombol onTap={mulaiGame} warna={W.kuning} warnaTeks={W.hijauTua} ikon="bolt" style={{ alignSelf: 'stretch' }}>
-          {t('game_bakteri_mulai')}
-        </Tombol>
-      </View>
+          ))}
+        </View>
+      </SampulGame>
     );
   }
 
@@ -290,41 +264,10 @@ export const GameBakteri = ({ onSelesai }: { onSelesai: () => void }) => {
   const h = st.tinggi;
   return (
     <View style={{ flex: 1, paddingHorizontal: 18, paddingBottom: 20 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 3 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.16)' }}>
-          <T style={{ fontSize: 15 }}>⏱️</T>
-          <View style={{ width: 4 }} />
-          <T style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>{String(sisa)}</T>
-        </View>
-        <View style={{ width: 8 }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.16)' }}>
-          <T style={{ fontSize: 15 }}>⭐</T>
-          <View style={{ width: 4 }} />
-          <T style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>{String(st.poin)}</T>
-        </View>
-        {st.combo >= 3 ? (
-          <>
-            <View style={{ width: 8 }} />
-            <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 9, paddingVertical: 5, borderRadius: 20, backgroundColor: W.kuning }}>
-              <MaterialIcons name="local-fire-department" size={15} color={W.merahTua} />
-              <View style={{ width: 3 }} />
-              <T style={{ color: W.merahTua, fontWeight: '900', fontSize: 12 }}>{`x${st.combo}`}</T>
-            </View>
-          </>
-        ) : null}
-        <View style={{ flex: 1 }} />
-        <View style={{ flexDirection: 'row' }}>
-          {[0, 1, 2].map((i) => (
-            <T key={i} style={{ fontSize: 20, color: i < st.nyawa ? W.merah : 'rgba(255,255,255,0.24)', marginLeft: 3 }}>♥</T>
-          ))}
-        </View>
-      </View>
-      <View style={{ height: 7 }} />
-      <T style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '600', textAlign: 'center' }}>{`${t('game_bakteri_arahkan')}   |   ${t('game_bakteri_gelombang', { n: String(st.gelombang) })}`}</T>
-      <View style={{ height: 7 }} />
-      <View
+      <HudGame sisa={sisa} total={30} poin={st.poin} combo={st.combo >= 3 ? st.combo : 0} nyawa={st.nyawa} />
+      <Arena
+        kunci="bakteri"
         ref={arenaRef}
-        style={{ flex: 1, borderRadius: 26, overflow: 'hidden' }}
         onLayout={(e) => {
           st.lebar = e.nativeEvent.layout.width;
           st.tinggi = e.nativeEvent.layout.height;
@@ -338,26 +281,11 @@ export const GameBakteri = ({ onSelesai }: { onSelesai: () => void }) => {
       >
         {w > 0 && h > 0 ? (
           <>
-            <Svg width={w} height={h} style={{ position: 'absolute' }}>
-              <Defs>
-                <LinearGradient id="arena" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor="#102D50" />
-                  <Stop offset="1" stopColor="#302050" />
-                </LinearGradient>
-              </Defs>
-              <Rect x={0} y={0} width={w} height={h} fill="url(#arena)" />
-              {Array.from({ length: Math.ceil(w / 32) }).map((_, i) => (
-                <Line key={`v${i}`} x1={i * 32} y1={0} x2={i * 32} y2={h} stroke="#FFFFFF" strokeOpacity={0.06} strokeWidth={1} />
-              ))}
-              {Array.from({ length: Math.ceil(h / 32) }).map((_, i) => (
-                <Line key={`h${i}`} x1={0} y1={i * 32} x2={w} y2={i * 32} stroke="#FFFFFF" strokeOpacity={0.06} strokeWidth={1} />
-              ))}
-              <Circle cx={w * 0.18} cy={h * 0.24} r={70} fill="#79E8FF" fillOpacity={0.08} />
-              <Circle cx={w * 0.84} cy={h * 0.62} r={90} fill="#79E8FF" fillOpacity={0.08} />
-              {Array.from({ length: 18 }).map((_, i) => (
-                <Circle key={`s${i}`} cx={(i * 47 + 16) % w} cy={(i * 71 + 24) % Math.max(1, h - 140)} r={i % 2 === 0 ? 1.8 : 1.1} fill="#FFFFFF" fillOpacity={0.45} />
-              ))}
-            </Svg>
+            <Pop kunci={st.gelombang} style={{ position: 'absolute', left: 10, top: 10 }}>
+              <View style={{ height: 32, paddingHorizontal: 11, borderRadius: 16, borderWidth: 3, borderColor: TINTA, backgroundColor: TEMA.bakteri.terang, justifyContent: 'center' }}>
+                <T style={judul(15, TINTA)}>{t('game_bakteri_gelombang', { n: String(st.gelombang) })}</T>
+              </View>
+            </Pop>
             {st.bakteri.map((b, i) => {
               const sp = SPEC[b.jenis];
               const S = sp.radius * 2 + 16;
@@ -369,20 +297,19 @@ export const GameBakteri = ({ onSelesai }: { onSelesai: () => void }) => {
             })}
             {st.peluru.map((p, i) => (
               <View key={i} style={{ position: 'absolute', left: p.x - 6, top: p.y - 18, width: 12, height: 28, alignItems: 'center' }}>
-                <View style={{ position: 'absolute', top: 2, width: 8, height: 24, borderRadius: 4, backgroundColor: 'rgba(0,255,255,0.3)' }} />
-                <View style={{ position: 'absolute', top: 4, width: 4, height: 19, borderRadius: 2, backgroundColor: '#FFFFFF' }} />
-                <View style={{ position: 'absolute', top: 0, width: 6, height: 6, borderRadius: 3, backgroundColor: W.kuning }} />
+                <View style={{ position: 'absolute', top: 2, width: 12, height: 26, borderRadius: 6, backgroundColor: TINTA }} />
+                <View style={{ position: 'absolute', top: 5, width: 6, height: 20, borderRadius: 3, backgroundColor: W.kuning }} />
               </View>
             ))}
             <View style={{ position: 'absolute', left: st.posisi - 48, bottom: 3, width: 96, height: 126 }}>
               <ZimoPenembak />
             </View>
-            <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 8 }}>
-              <T style={{ color: 'rgba(255,255,255,0.7)', fontSize: 10, fontWeight: '600', textAlign: 'center' }}>{t('game_bakteri_geser')}</T>
+            <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 140 }}>
+              {st.frame < 110 ? <T style={{ ...judul(15, '#FFFFFF'), textAlign: 'center' }}>{t('game_bakteri_geser')}</T> : null}
             </View>
           </>
         ) : null}
-      </View>
+      </Arena>
     </View>
   );
 };

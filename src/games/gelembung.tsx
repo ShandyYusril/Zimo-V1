@@ -1,14 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { Pressable, View } from 'react-native';
 
 import { t } from '../i18n';
 import { bunyiKlik, bunyiZimo } from '../services/suara';
 import { W, judul } from '../theme';
 import type { Makanan } from '../types';
-import { T, Tombol, type IkonNama } from '../ui';
-import { HasilGame } from '../widgets';
-import { ZimoInteraktif } from '../zimo';
+import { T, type IkonNama } from '../ui';
+import { Arena, FotoMakanan, HasilGame, HudGame, PapanMisi, Pop, SampulGame, TINTA } from './desain';
 
 const DURASI = 40;
 const IKON_KATEGORI: Record<string, IkonNama> = {
@@ -186,37 +184,7 @@ export const GelembungGizi = ({ daftar, onSelesai }: { daftar: Makanan[]; onSele
   if (habis) return <HasilGame skor={skorAkhir} onSelesai={onSelesai} />;
 
   if (!mulai) {
-    const gelembung = (ikon: string, kiri: number | undefined, kanan: number | undefined, atas: number | undefined, bawah: number | undefined) => (
-      <View style={{ position: 'absolute', left: kiri, right: kanan, top: atas, bottom: bawah, width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(255,255,255,0.2)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center' }}>
-        <T style={{ fontSize: 27 }}>{ikon}</T>
-      </View>
-    );
-    return (
-      <View style={{ flex: 1, paddingHorizontal: 18, paddingBottom: 20 }}>
-        <ScrollView>
-          <View style={{ alignItems: 'center' }}>
-            <View style={{ height: 4 }} />
-            <View style={{ width: 176, height: 176, alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ position: 'absolute', width: 176, height: 176, borderRadius: 88, backgroundColor: '#123B5C' }} />
-              <View style={{ position: 'absolute', width: 132, height: 132, borderRadius: 66, backgroundColor: 'rgba(121,232,255,0.12)' }} />
-              {gelembung('🥦', 8, undefined, 24, undefined)}
-              {gelembung('🍎', undefined, 6, 18, undefined)}
-              {gelembung('🥚', undefined, 16, undefined, 16)}
-              <ZimoInteraktif tinggi={140} mode="panggung" />
-            </View>
-            <View style={{ height: 4 }} />
-            <T style={{ ...judul(26, W.kuning), textAlign: 'center' }}>{t('game_gelembung')}</T>
-            <View style={{ height: 6 }} />
-            <T style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700', textAlign: 'center' }}>{t('game_gelembung_intro')}</T>
-            <View style={{ height: 7 }} />
-            <T style={{ color: 'rgba(255,255,255,0.86)', fontSize: 12.5, lineHeight: 18.1, fontWeight: '600', textAlign: 'center' }}>{t('game_gelembung_hint')}</T>
-          </View>
-        </ScrollView>
-        <Tombol onTap={mulaiGame} warna={W.kuning} warnaTeks={W.hijauTua} ikon="bubble-chart" style={{ alignSelf: 'stretch' }}>
-          {t('game_gelembung_mulai')}
-        </Tombol>
-      </View>
-    );
+    return <SampulGame kunci="gelembung" judul={t('game_gelembung_intro')} hint={t('game_gelembung_hint')} tombol={t('game_gelembung_mulai')} ikon="bubble-chart" onMulai={mulaiGame} />;
   }
 
   const targetLabel = labelKategori(st.target);
@@ -224,53 +192,24 @@ export const GelembungGizi = ({ daftar, onSelesai }: { daftar: Makanan[]; onSele
 
   return (
     <View style={{ flex: 1, paddingHorizontal: 18, paddingBottom: 20 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 3 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.16)' }}>
-          <MaterialIcons name="timer" size={17} color={sisa <= 8 ? W.kuning : '#FFFFFF'} />
-          <View style={{ width: 4 }} />
-          <T style={{ color: sisa <= 8 ? W.kuning : '#FFFFFF', fontWeight: '800', fontSize: 13 }}>{String(sisa)}</T>
-        </View>
-        <View style={{ width: 8 }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.16)' }}>
-          <MaterialIcons name="star" size={16} color={W.kuning} />
-          <View style={{ width: 4 }} />
-          <T style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>{String(st.poin)}</T>
-        </View>
-        <View style={{ flex: 1 }} />
-        <View style={{ flexDirection: 'row' }}>
-          {[0, 1, 2].map((i) => (
-            <T key={i} style={{ fontSize: 20, color: i < st.nyawa ? W.merah : 'rgba(255,255,255,0.24)', marginLeft: 3 }}>♥</T>
-          ))}
-        </View>
-      </View>
-      <View style={{ height: 8 }} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.14)' }}>
-        <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: W.kuning, alignItems: 'center', justifyContent: 'center' }}>
-          <MaterialIcons name={ikonTarget} size={25} color={W.hijauTua} />
-        </View>
-        <View style={{ width: 9 }} />
-        <View style={{ flex: 1 }}>
-          <T style={{ color: W.kuning, fontWeight: '900', fontSize: 14 }}>{t('game_gelembung_misi', { k: targetLabel })}</T>
-          <T style={{ color: 'rgba(255,255,255,0.78)', fontSize: 10.5, fontWeight: '600', marginTop: 1 }}>{t('game_gelembung_petunjuk', { k: targetLabel })}</T>
-        </View>
-      </View>
-      <View style={{ height: 8 }} />
-      <View
-        style={{ flex: 1, borderRadius: 26, overflow: 'hidden', backgroundColor: '#123B5C' }}
+      <HudGame sisa={sisa} total={DURASI} poin={st.poin} combo={st.combo} nyawa={st.nyawa} />
+      <Pop kunci={st.target}>
+        <PapanMisi kunci="gelembung" ikon={ikonTarget} judul={t('game_gelembung_misi', { k: targetLabel })} isi={t('game_gelembung_petunjuk', { k: targetLabel })} />
+      </Pop>
+      <Arena
+        kunci="gelembung"
         onLayout={(e) => {
           st.w = e.nativeEvent.layout.width;
           st.h = e.nativeEvent.layout.height;
           paksa();
         }}
       >
-        <View pointerEvents="none" style={{ position: 'absolute', left: -40, top: -30, width: 160, height: 160, borderRadius: 80, backgroundColor: 'rgba(121,232,255,0.08)' }} />
-        <View pointerEvents="none" style={{ position: 'absolute', right: -50, bottom: -40, width: 190, height: 190, borderRadius: 95, backgroundColor: 'rgba(255,230,0,0.06)' }} />
         {st.bubbles.map((b) => {
           const goyang = Math.sin((st.frame + b.id * 19) * 0.055) * 8;
           return (
             <Pressable
               key={b.id}
-              onPress={() => ketuk(b)}
+              onPressIn={() => ketuk(b)}
               style={{
                 position: 'absolute',
                 left: b.x + goyang,
@@ -278,26 +217,26 @@ export const GelembungGizi = ({ daftar, onSelesai }: { daftar: Makanan[]; onSele
                 width: b.ukuran,
                 height: b.ukuran,
                 borderRadius: b.ukuran / 2,
-                backgroundColor: 'rgba(255,255,255,0.16)',
-                borderWidth: 2,
-                borderColor: 'rgba(255,255,255,0.68)',
+                backgroundColor: 'rgba(255,255,255,0.35)',
+                borderWidth: 2.5,
+                borderColor: '#FFFFFF',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <View pointerEvents="none" style={{ position: 'absolute', top: b.ukuran * 0.16, left: b.ukuran * 0.2, width: b.ukuran * 0.22, height: b.ukuran * 0.12, borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.65)', transform: [{ rotate: '-25deg' }] }} />
-              <T style={{ fontSize: b.ukuran * 0.5, lineHeight: b.ukuran * 0.64 }}>{b.makanan.ikon || '🍽️'}</T>
+              <FotoMakanan makanan={b.makanan} ukuran={b.ukuran * 0.76} tepi={2.5} />
+              <View pointerEvents="none" style={{ position: 'absolute', top: b.ukuran * 0.08, left: b.ukuran * 0.14, width: b.ukuran * 0.28, height: b.ukuran * 0.14, borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.9)', transform: [{ rotate: '-35deg' }] }} />
             </Pressable>
           );
         })}
         {st.feedback != null ? (
           <View pointerEvents="none" style={{ position: 'absolute', top: 12, left: 0, right: 0, alignItems: 'center' }}>
-            <View style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, backgroundColor: st.feedbackBagus ? W.hijau : W.merah }}>
-              <T style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13, textAlign: 'center' }}>{st.feedback}</T>
+            <View style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, borderWidth: 3, borderColor: TINTA, backgroundColor: st.feedbackBagus ? W.kuning : '#FF7B7F' }}>
+              <T style={{ ...judul(17, TINTA), textAlign: 'center' }}>{st.feedback}</T>
             </View>
           </View>
         ) : null}
-      </View>
+      </Arena>
     </View>
   );
 };

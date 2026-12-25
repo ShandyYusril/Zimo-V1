@@ -1,24 +1,35 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 
 import { useApp } from '../context';
 import { t } from '../i18n';
 import { InstanScreen } from '../instan/InstanScreen';
+import { tungguAntrean } from '../services/api';
 import { ambilBeranda } from '../services/beranda';
+import { praMuat } from '../services/pramuat';
 import { FONT, W } from '../theme';
 import type { BerandaModel } from '../types';
 import { Aman, BouncyTap, IkonNama, T } from '../ui';
 import { HudBeranda, StreakChip } from '../hud';
 import { LatarBukit, MuatData, TeksTimbul } from '../widgets';
-import { ZimoInteraktif } from '../zimo';
+import { statusZimo } from '../zimo';
+import { Zimo3D } from '../zimo3d/Zimo3D';
 import { CobainPanel, ImtPanel, InformasiPanel, LeaderboardPanel, OlahragaPanel, PengaturanPanel, QuestPanel, StreakPanel, TokoPanel } from '../panels/umum';
 import { GamesPanel } from '../panels/games';
 import { MakanPanel } from '../panels/makan';
 import { PengingatPanel } from '../panels/pengingat';
 
+// Data kemarin tetap dipakai supaya beranda langsung tampil, tapi asupan hari ini mulai dari nol
+const asupanBaru = (data: BerandaModel): BerandaModel => ({ ...data, asupan: { energi: 0, protein: 0, lemak: 0, karbo: 0 } });
+
 export const HomeScreen = () => (
-  <MuatData<BerandaModel> ambil={ambilBeranda} builder={(data, muatUlang) => <BerandaPager data={data} muatUlang={muatUlang} />} />
+  <MuatData<BerandaModel>
+    kunci="beranda"
+    basi={asupanBaru}
+    ambil={ambilBeranda}
+    builder={(data, muatUlang) => <BerandaPager data={data} muatUlang={muatUlang} />}
+  />
 );
 
 // Dua layar yang bisa digeser: Beranda <-> Instan
@@ -27,6 +38,12 @@ const BerandaPager = ({ data, muatUlang }: { data: BerandaModel; muatUlang: () =
   const pager = useRef<ScrollView>(null);
   const [kunciGeser, setKunciGeser] = useState(false);
   const [halaman, setHalaman] = useState(0);
+  statusZimo.kini = data.survei?.status;
+
+  useEffect(() => {
+    const jeda = setTimeout(praMuat, 600);
+    return () => clearTimeout(jeda);
+  }, []);
 
   const keInstan = useCallback(() => {
     setHalaman(1);
@@ -56,7 +73,7 @@ const BerandaPager = ({ data, muatUlang }: { data: BerandaModel; muatUlang: () =
         }}
       >
         <View style={{ width: lebar, height: tinggi }}>
-          <Beranda data={data} muatUlang={muatUlang} onKeInstan={keInstan} />
+          <Beranda data={data} muatUlang={muatUlang} onKeInstan={keInstan} aktif={halaman === 0} />
         </View>
         <View style={{ width: lebar, height: tinggi }}>
           <InstanScreen
@@ -116,16 +133,19 @@ const Beranda = ({
   data,
   muatUlang,
   onKeInstan,
+  aktif,
 }: {
   data: BerandaModel;
   muatUlang: () => Promise<void>;
   onKeInstan: () => void;
+  aktif: boolean;
 }) => {
-  const { bukaPanel, go, push } = useApp();
+  const { bukaPanel, go, push, adaOverlay } = useApp();
   const { height: tinggi, width: lebar } = useWindowDimensions();
 
   const buka = async (node: React.ReactNode) => {
     await bukaPanel(node);
+    await tungguAntrean();
     await muatUlang();
   };
 
@@ -153,7 +173,7 @@ const Beranda = ({
           </View>
           <View style={{ position: 'absolute', top: tinggi * 0.36, left: 0, right: 0 }}>
             <View style={{ alignItems: 'center' }}>
-              <ZimoInteraktif tinggi={tinggi * 0.34} baju={data.baju} status={data.survei?.status} mode="panggung" />
+              <Zimo3D tinggi={tinggi * 0.34} baju={data.baju} status={data.survei?.status} aktif={aktif && !adaOverlay} />
               <View style={{ width: 150, height: 22, borderRadius: 40, backgroundColor: 'rgba(0,0,0,0.14)', marginTop: -12 }} />
             </View>
           </View>
@@ -206,7 +226,7 @@ const Beranda = ({
             <View style={{ width: 6 }} />
             <Menu label={t('makan')} ikon="add" warnaIkon={W.hijau} latar="#FFFFFF" lebar={menuLebar} onTap={() => buka(<MakanPanel data={data} />)} />
             <View style={{ width: 6 }} />
-            <Menu label={t('cobain')} ikon="restaurant" warnaIkon={W.emas} latar={W.hijau} lebar={menuLebar} onTap={() => buka(<CobainPanel />)} />
+            <Menu label={t('cobain')} ikon="restaurant" warnaIkon={W.emas} latar={W.hijau} lebar={menuLebar} onTap={() => buka(<CobainPanel data={data} />)} />
             <View style={{ width: 6 }} />
             <Menu label={t('leaderboard')} ikon="emoji-events" warnaIkon={W.kuning} latar={W.merah} lebar={menuLebar} onTap={() => buka(<LeaderboardPanel data={data} />)} />
           </View>

@@ -5,9 +5,8 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { pilihTeks, t } from '../i18n';
 import { bunyiKlik, bunyiZimo } from '../services/suara';
 import { W, judul } from '../theme';
-import { T, Tombol } from '../ui';
-import { HasilGame } from '../widgets';
-import { ZimoInteraktif } from '../zimo';
+import { T } from '../ui';
+import { Arena, HasilGame, HudGame, Pop, SampulGame, TINTA } from './desain';
 
 type Pilihan = { id: string; en: string };
 type Soal = {
@@ -137,6 +136,13 @@ const SOAL: Soal[] = [
 
 const TOTAL = SOAL.length;
 const DETIK = 8;
+// Warna pilihan A-D [muka, sisi]
+const WARNA_PILIHAN: [string, string][] = [
+  ['#FF8A80', '#C2483F'],
+  ['#7CCBF5', '#2F86B8'],
+  ['#FFD95C', '#C79A12'],
+  ['#93DE8A', '#4B9A43'],
+];
 
 export const KuisKilat = ({ onSelesai }: { onSelesai: () => void }) => {
   const [mulai, setMulai] = useState(false);
@@ -215,48 +221,17 @@ export const KuisKilat = ({ onSelesai }: { onSelesai: () => void }) => {
 
   if (!mulai) {
     return (
-      <View style={{ flex: 1, paddingHorizontal: 18, paddingBottom: 20 }}>
-        <ScrollView>
-          <View style={{ alignItems: 'center' }}>
-            <View style={{ height: 4 }} />
-            <View style={{ width: 176, height: 176, alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ position: 'absolute', width: 176, height: 176, borderRadius: 88, backgroundColor: '#163B5A' }} />
-              <View style={{ position: 'absolute', top: 20, left: 16, width: 50, height: 50, borderRadius: 25, backgroundColor: W.kuning, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-12deg' }] }}>
-                <T style={{ fontSize: 27, fontWeight: '900', color: W.hijauTua }}>?</T>
-              </View>
-              <View style={{ position: 'absolute', top: 42, right: 9, width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '10deg' }] }}>
-                <MaterialIcons name="quiz" size={25} color={W.hijauTua} />
-              </View>
-              <View style={{ position: 'absolute', bottom: 16, left: 24, width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFE9A8', alignItems: 'center', justifyContent: 'center' }}>
-                <T style={{ fontSize: 21 }}>💡</T>
-              </View>
-              <ZimoInteraktif tinggi={140} mode="panggung" />
-            </View>
-            <View style={{ height: 4 }} />
-            <T style={{ ...judul(26, W.kuning), textAlign: 'center' }}>{t('game_kuis')}</T>
-            <View style={{ height: 6 }} />
-            <T style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700', textAlign: 'center' }}>{t('game_kuis_intro')}</T>
-            <View style={{ height: 7 }} />
-            <T style={{ color: 'rgba(255,255,255,0.86)', fontSize: 12.5, lineHeight: 18.1, fontWeight: '600', textAlign: 'center' }}>{t('game_kuis_hint')}</T>
-            <View style={{ height: 12 }} />
-            <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.16)', marginHorizontal: 4 }}>
-                <MaterialIcons name="timer" size={16} color={W.kuning} />
-                <View style={{ width: 4 }} />
-                <T style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>{t('game_kuis_detik', { n: String(DETIK) })}</T>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.16)', marginHorizontal: 4 }}>
-                <MaterialIcons name="star" size={16} color={W.kuning} />
-                <View style={{ width: 4 }} />
-                <T style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>{t('game_kuis_jumlah', { n: String(TOTAL) })}</T>
-              </View>
-            </View>
-          </View>
-        </ScrollView>
-        <Tombol onTap={mulaiKuis} warna={W.kuning} warnaTeks={W.hijauTua} ikon="play-arrow" style={{ alignSelf: 'stretch' }}>
-          {t('game_kuis_mulai')}
-        </Tombol>
-      </View>
+      <SampulGame
+        kunci="kuis"
+        judul={t('game_kuis_intro')}
+        hint={t('game_kuis_hint')}
+        tombol={t('game_kuis_mulai')}
+        onMulai={mulaiKuis}
+        info={[
+          { ikon: 'timer', teks: t('game_kuis_detik', { n: String(DETIK) }) },
+          { ikon: 'quiz', teks: t('game_kuis_jumlah', { n: String(TOTAL) }) },
+        ]}
+      />
     );
   }
 
@@ -272,70 +247,47 @@ export const KuisKilat = ({ onSelesai }: { onSelesai: () => void }) => {
 
   return (
     <View style={{ flex: 1, paddingHorizontal: 18, paddingBottom: 20 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.16)' }}>
-          <MaterialIcons name="quiz" size={16} color={W.kuning} />
-          <View style={{ width: 4 }} />
-          <T style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>{t('game_kuis_soal', { n: String(nomor + 1), t: String(TOTAL) })}</T>
-        </View>
-        <View style={{ width: 8 }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.16)' }}>
-          <MaterialIcons name="star" size={15} color={W.kuning} />
-          <View style={{ width: 4 }} />
-          <T style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>{String(skor)}</T>
-        </View>
-        <View style={{ flex: 1 }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, backgroundColor: sisa <= 3 && !sudahJawab ? 'rgba(242,68,74,0.4)' : 'rgba(255,255,255,0.16)' }}>
-          <MaterialIcons name="timer" size={16} color={sisa <= 3 && !sudahJawab ? W.kuning : '#FFFFFF'} />
-          <View style={{ width: 4 }} />
-          <T style={{ color: sisa <= 3 && !sudahJawab ? W.kuning : '#FFFFFF', fontWeight: '900', fontSize: 13 }}>{`${sisa}s`}</T>
-        </View>
-      </View>
-      <View style={{ height: 8 }} />
-      <View style={{ height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' }}>
-        <View style={{ width: `${((nomor + (sudahJawab ? 1 : 0)) / TOTAL) * 100}%`, height: 7, borderRadius: 4, backgroundColor: W.kuning }} />
-      </View>
-      <View style={{ height: 10 }} />
+      <HudGame sisa={sisa} total={DETIK} poin={skor} />
       <ScrollView contentContainerStyle={{ paddingBottom: 10 }} showsVerticalScrollIndicator={false}>
-        <View style={{ padding: 16, borderRadius: 26, backgroundColor: '#FFFFFF', alignItems: 'center' }}>
-          <View style={{ width: 54, height: 54, borderRadius: 20, backgroundColor: '#FFF2CC', alignItems: 'center', justifyContent: 'center' }}>
-            <T style={{ fontSize: 31 }}>{soal.ikon}</T>
+        <Arena kunci="kuis" tinggi={224} style={{ marginBottom: 12 }}>
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 26 }}>
+            <Pop kunci={nomor} style={{ alignSelf: 'stretch' }}>
+              <View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 16, borderRadius: 24, borderWidth: 3, borderColor: TINTA, backgroundColor: '#FFFFFF', alignItems: 'center' }}>
+                <T style={{ fontSize: 44, lineHeight: 56 }}>{soal.ikon}</T>
+                <T style={{ ...judul(20, TINTA), textAlign: 'center', marginTop: 4 }}>{pilihTeks(soal.tanyaId, soal.tanyaEn)}</T>
+              </View>
+            </Pop>
           </View>
-          <View style={{ height: 8 }} />
-          <T style={{ fontSize: 16, fontWeight: '800', color: W.teks, textAlign: 'center', lineHeight: 22 }}>{pilihTeks(soal.tanyaId, soal.tanyaEn)}</T>
-        </View>
-        <View style={{ height: 10 }} />
+          <View style={{ position: 'absolute', left: 0, right: 0, top: 10, flexDirection: 'row', justifyContent: 'center' }} accessibilityLabel={t('game_kuis_soal', { n: String(nomor + 1), t: String(TOTAL) })}>
+            {SOAL.map((_, i) => (
+              <View key={i} style={{ width: i === nomor ? 22 : 11, height: 11, marginHorizontal: 3, borderRadius: 6, borderWidth: 2, borderColor: TINTA, backgroundColor: i <= nomor ? W.kuning : '#FFFFFF' }} />
+            ))}
+          </View>
+        </Arena>
         {soal.pilihan.map((p, i) => {
           const kunci = sudahJawab && i === soal.benar;
           const salahPilih = sudahJawab && dipilih === i && i !== soal.benar;
-          const latar = kunci ? '#35A76B' : salahPilih ? '#E45B5B' : 'rgba(255,255,255,0.14)';
-          const border = kunci ? '#C6E37F' : salahPilih ? '#FFD1D1' : 'rgba(255,255,255,0.42)';
+          const [muka, sisi] = kunci ? ['#5FD07F', '#2B8A4A'] : salahPilih ? ['#F2444A', '#A3262B'] : WARNA_PILIHAN[i];
           return (
             <Pressable
               key={p.id}
               onPress={() => jawab(i)}
               disabled={sudahJawab}
-              style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, backgroundColor: latar, borderWidth: 2, borderColor: border, marginBottom: 8, opacity: sudahJawab && !kunci && !salahPilih ? 0.62 : 1 }}
+              style={{ flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, backgroundColor: muka, borderWidth: 3, borderBottomWidth: 7, borderColor: TINTA, marginBottom: 9, opacity: sudahJawab && !kunci && !salahPilih ? 0.45 : 1 }}
             >
-              <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: kunci ? '#FFFFFF' : salahPilih ? '#FFFFFF' : 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}>
-                {kunci ? (
-                  <MaterialIcons name="check" size={18} color="#25854F" />
-                ) : salahPilih ? (
-                  <MaterialIcons name="close" size={18} color="#C43A3A" />
-                ) : (
-                  <T style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>{String.fromCharCode(65 + i)}</T>
-                )}
+              <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: sisi, alignItems: 'center', justifyContent: 'center' }}>
+                {kunci ? <MaterialIcons name="check" size={24} color="#FFFFFF" /> : salahPilih ? <MaterialIcons name="close" size={24} color="#FFFFFF" /> : <T style={judul(19, '#FFFFFF')}>{String.fromCharCode(65 + i)}</T>}
               </View>
               <View style={{ width: 10 }} />
-              <T style={{ flex: 1, color: '#FFFFFF', fontWeight: '700', fontSize: 13.5, lineHeight: 18 }}>{pilihTeks(p.id, p.en)}</T>
+              <T style={{ flex: 1, color: salahPilih ? '#FFFFFF' : TINTA, fontWeight: '700', fontSize: 15, lineHeight: 20 }}>{pilihTeks(p.id, p.en)}</T>
             </Pressable>
           );
         })}
         {sudahJawab && teksUmpan != null ? (
-          <View style={{ marginTop: 2, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 18, backgroundColor: dipilih === -1 || !benar ? 'rgba(255,220,220,0.95)' : 'rgba(214,244,201,0.95)' }}>
-            <T style={{ fontWeight: '900', fontSize: 14, color: dipilih === -1 || !benar ? W.merahTua : '#256B3E' }}>{teksUmpan}</T>
+          <View style={{ marginTop: 2, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 18, borderWidth: 3, borderColor: TINTA, backgroundColor: dipilih === -1 || !benar ? '#FFE1DF' : '#DDF7CF' }}>
+            <T style={judul(18, dipilih === -1 || !benar ? W.merahTua : '#256B3E')}>{teksUmpan}</T>
             <View style={{ height: 3 }} />
-            <T style={{ fontWeight: '600', fontSize: 11.5, lineHeight: 16, color: W.teks }}>{pilihTeks(soal.faktaId, soal.faktaEn)}</T>
+            <T style={{ fontWeight: '600', fontSize: 13, lineHeight: 18, color: W.teks }}>{pilihTeks(soal.faktaId, soal.faktaEn)}</T>
           </View>
         ) : null}
       </ScrollView>

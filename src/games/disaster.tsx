@@ -1,14 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { t } from '../i18n';
 import { bunyiKlik, bunyiZimo } from '../services/suara';
 import { W, judul } from '../theme';
-import { T, Tombol, type IkonNama } from '../ui';
-import { HasilGame } from '../widgets';
-import { ZimoInteraktif } from '../zimo';
+import { T, type IkonNama } from '../ui';
+import { Arena, HasilGame, HudGame, SampulGame, TINTA } from './desain';
+import { TEMA } from './latar';
 
 const DURASI = 40;
 const BARIS = 3;
@@ -513,49 +513,24 @@ export const BacteriaDisaster = ({ onSelesai }: { onSelesai: () => void }) => {
 
   if (!mulai) {
     return (
-      <View style={{ flex: 1, paddingHorizontal: 18, paddingBottom: 20 }}>
-        <ScrollView>
-          <View style={{ alignItems: 'center' }}>
-            <View style={{ width: 176, height: 176, alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ position: 'absolute', width: 176, height: 176, borderRadius: 88, backgroundColor: '#2D1B45' }} />
-              <View style={{ position: 'absolute', width: 138, height: 138, borderRadius: 69, backgroundColor: 'rgba(190,140,255,0.14)' }} />
-              <T style={{ position: 'absolute', top: 18, left: 14, fontSize: 30, opacity: 0.9 }}>🦠</T>
-              <T style={{ position: 'absolute', top: 46, right: 10, fontSize: 24, opacity: 0.8 }}>🦠</T>
-              <T style={{ position: 'absolute', bottom: 26, right: 24, fontSize: 19, opacity: 0.7 }}>🦠</T>
-              <ZimoInteraktif tinggi={138} mode="panggung" />
-            </View>
-            <View style={{ height: 3 }} />
-            <T style={{ ...judul(26, W.kuning), textAlign: 'center' }}>{t('game_disaster')}</T>
-            <View style={{ height: 5 }} />
-            <T style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700', textAlign: 'center' }}>{t('game_disaster_intro')}</T>
-            <View style={{ height: 6 }} />
-            <T style={{ color: 'rgba(255,255,255,0.86)', fontSize: 12, lineHeight: 17.4, fontWeight: '600', textAlign: 'center' }}>{t('game_disaster_hint')}</T>
-            <View style={{ height: 11 }} />
-            <View style={{ flexDirection: 'row', alignSelf: 'stretch' }}>
-              {URUTAN.map((j, idx) => {
-                const spec = SPESIFIKASI[j];
-                return (
-                  <View key={j} style={{ flex: 1, marginLeft: idx === 0 ? 0 : 6, paddingVertical: 9, paddingHorizontal: 5, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center' }}>
-                    <View style={{ width: 36, height: 36, borderRadius: 13, backgroundColor: spec.warna, alignItems: 'center', justifyContent: 'center' }}>
-                      <MaterialIcons name={spec.ikon} size={21} color="#FFFFFF" />
-                    </View>
-                    <View style={{ height: 4 }} />
-                    <T style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 10.5 }} numberOfLines={1}>{t(spec.nama)}</T>
-                    <T style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600', fontSize: 8.5, lineHeight: 11, textAlign: 'center', marginTop: 1 }} numberOfLines={2}>{t(spec.desk)}</T>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
-                      <MaterialIcons name="bolt" size={12} color={W.kuning} />
-                      <T style={{ color: W.kuning, fontWeight: '900', fontSize: 11 }}>{spec.biaya}</T>
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-        </ScrollView>
-        <Tombol onTap={mulaiGame} warna={W.kuning} warnaTeks={W.hijauTua} ikon="shield" style={{ alignSelf: 'stretch' }}>
-          {t('game_disaster_mulai')}
-        </Tombol>
-      </View>
+      <SampulGame kunci="disaster" judul={t('game_disaster_intro')} hint={t('game_disaster_hint')} tombol={t('game_disaster_mulai')} ikon="shield" onMulai={mulaiGame}>
+        <View style={{ flexDirection: 'row', marginTop: 12 }}>
+          {URUTAN.map((j, idx) => {
+            const spec = SPESIFIKASI[j];
+            return (
+              <View key={j} style={{ flex: 1, marginLeft: idx === 0 ? 0 : 7, paddingVertical: 9, paddingHorizontal: 5, borderRadius: 18, backgroundColor: TEMA.disaster.gelap, alignItems: 'center' }}>
+                <Penjaga jenis={j} denyut={0} tembak={0} frame={0} />
+                <T style={{ ...judul(14, '#FFFFFF'), marginTop: 5 }} numberOfLines={1}>{t(spec.nama)}</T>
+                <T style={{ color: '#FFFFFF', opacity: 0.85, fontWeight: '600', fontSize: 10.5, lineHeight: 14, textAlign: 'center' }} numberOfLines={2}>{t(spec.desk)}</T>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
+                  <MaterialIcons name="bolt" size={15} color={W.kuning} />
+                  <T style={judul(14, W.kuning)}>{spec.biaya}</T>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      </SampulGame>
     );
   }
 
@@ -565,36 +540,12 @@ export const BacteriaDisaster = ({ onSelesai }: { onSelesai: () => void }) => {
 
   return (
     <View style={{ flex: 1, paddingHorizontal: 18, paddingBottom: 20 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 3 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.16)' }}>
-          <MaterialIcons name="timer" size={17} color={sisa <= 8 ? W.kuning : '#FFFFFF'} />
-          <View style={{ width: 4 }} />
-          <T style={{ color: sisa <= 8 ? W.kuning : '#FFFFFF', fontWeight: '800', fontSize: 13 }}>{String(sisa)}</T>
+      <HudGame sisa={sisa} total={DURASI} poin={st.poin} nyawa={st.nyawa}>
+        <View style={{ height: 34, minWidth: 58, marginLeft: 8, paddingHorizontal: 8, borderRadius: 17, borderWidth: 3, borderColor: TINTA, backgroundColor: '#8BE6F5', flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+          <MaterialIcons name="bolt" size={19} color={TINTA} />
+          <T style={judul(17, TINTA)}>{String(st.energi)}</T>
         </View>
-        <View style={{ width: 8 }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.16)' }}>
-          <MaterialIcons name="bolt" size={17} color={W.kuning} />
-          <View style={{ width: 4 }} />
-          <T style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>{String(st.energi)}</T>
-        </View>
-        <View style={{ width: 8 }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.16)' }}>
-          <MaterialIcons name="star" size={16} color={W.kuning} />
-          <View style={{ width: 4 }} />
-          <T style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>{String(st.poin)}</T>
-        </View>
-        <View style={{ flex: 1 }} />
-        <View style={{ flexDirection: 'row' }}>
-          {[0, 1, 2].map((i) => (
-            <MaterialIcons key={i} name="favorite" size={19} color={i < st.nyawa ? '#FF6B7A' : 'rgba(255,255,255,0.24)'} style={{ marginLeft: 3 }} />
-          ))}
-        </View>
-      </View>
-      <View style={{ height: 8 }} />
-      <View style={{ height: 6, borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden' }}>
-        <View style={{ width: `${(sisa / DURASI) * 100}%`, height: '100%', borderRadius: 99, backgroundColor: sisa <= 8 ? W.merah : W.kuning }} />
-      </View>
-      <View style={{ height: 8 }} />
+      </HudGame>
       <View style={{ flexDirection: 'row' }}>
         {URUTAN.map((j, idx) => {
           const spec = SPESIFIKASI[j];
@@ -610,24 +561,25 @@ export const BacteriaDisaster = ({ onSelesai }: { onSelesai: () => void }) => {
               style={{
                 flex: 1,
                 marginLeft: idx === 0 ? 0 : 7,
-                height: 50,
+                height: 56,
                 paddingHorizontal: 6,
                 borderRadius: 16,
                 flexDirection: 'row',
                 alignItems: 'center',
-                backgroundColor: aktif ? 'rgba(255,230,0,0.24)' : 'rgba(255,255,255,0.11)',
-                borderWidth: 2,
-                borderColor: aktif ? W.kuning : 'rgba(255,255,255,0.08)',
+                backgroundColor: aktif ? W.kuning : cukup ? '#FFFBEF' : '#B9C7AE',
+                borderWidth: 3,
+                borderColor: TINTA,
+                transform: [{ translateY: aktif ? -3 : 0 }],
               }}
             >
-              <View style={{ width: 26, height: 26, borderRadius: 9, backgroundColor: spec.warna, alignItems: 'center', justifyContent: 'center' }}>
-                <MaterialIcons name={spec.ikon} size={16} color="#FFFFFF" />
+              <View style={{ width: 32, height: 32, borderRadius: 11, borderWidth: 2, borderColor: TINTA, backgroundColor: spec.warna, alignItems: 'center', justifyContent: 'center' }}>
+                <MaterialIcons name={spec.ikon} size={19} color="#FFFFFF" />
               </View>
               <View style={{ flex: 1, marginLeft: 4 }}>
-                <T style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 10 }} numberOfLines={1}>{t(spec.nama)}</T>
+                <T style={judul(13, TINTA)} numberOfLines={1} adjustsFontSizeToFit>{t(spec.nama)}</T>
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 1 }}>
-                  <MaterialIcons name="bolt" size={11} color={cukup ? W.kuning : '#FF9AA2'} />
-                  <T style={{ color: cukup ? W.kuning : '#FF9AA2', fontWeight: '900', fontSize: 10.5 }}>{spec.biaya}</T>
+                  <MaterialIcons name="bolt" size={14} color={cukup ? '#1B7C9B' : W.merahTua} />
+                  <T style={judul(13, cukup ? TINTA : W.merahTua)}>{spec.biaya}</T>
                 </View>
               </View>
             </Pressable>
@@ -635,17 +587,16 @@ export const BacteriaDisaster = ({ onSelesai }: { onSelesai: () => void }) => {
         })}
       </View>
       <View style={{ height: 8 }} />
-      <View
-        style={{ flex: 1, borderRadius: 26, overflow: 'hidden' }}
+      <Arena
         onLayout={(e) => {
           st.w = e.nativeEvent.layout.width;
           st.h = e.nativeEvent.layout.height;
           paksa();
         }}
       >
-        <LinearGradient colors={['#215F3A', '#153F29', '#0C2A1A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>
+        <LinearGradient colors={['#8AD15E', '#6DBB4C', '#57A83F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>
           {Array.from({ length: BARIS }).map((_, lane) => (
-            <View key={lane} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: lane * laneH, height: laneH, backgroundColor: lane % 2 === 0 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.07)' }}>
+            <View key={lane} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: lane * laneH, height: laneH, backgroundColor: lane % 2 === 0 ? 'rgba(255,255,255,0.14)' : 'rgba(20,70,10,0.1)' }}>
               {lane > 0 ? <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 1, backgroundColor: 'rgba(255,255,255,0.12)' }} /> : null}
             </View>
           ))}
@@ -653,7 +604,7 @@ export const BacteriaDisaster = ({ onSelesai }: { onSelesai: () => void }) => {
             <T key={i} pointerEvents="none" style={{ position: 'absolute', left: `${d.x * 100}%`, top: `${d.y * 100}%`, fontSize: 13, opacity: 0.28 }}>{d.e}</T>
           ))}
           <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(92,42,145,0.52)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: colW }} />
-          <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 5, backgroundColor: 'rgba(255,230,0,0.72)' }} />
+          <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 7, backgroundColor: W.kuning, borderRightWidth: 2, borderColor: TINTA }} />
           {Array.from({ length: BARIS }).map((_, lane) =>
             Array.from({ length: KOLOM_TANAM + 1 }).map((__, kolom) => {
               const tanamable = kolom < KOLOM_TANAM;
@@ -666,8 +617,8 @@ export const BacteriaDisaster = ({ onSelesai }: { onSelesai: () => void }) => {
                   style={{ position: 'absolute', left: kolom * colW, top: lane * laneH, width: colW, height: laneH }}
                 >
                   {tanamable ? (
-                    <View pointerEvents="none" style={{ position: 'absolute', left: 3, right: 3, top: 3, bottom: 3, borderRadius: 16, borderWidth: 1, borderColor: isi ? 'transparent' : 'rgba(255,255,255,0.16)', backgroundColor: isi ? 'transparent' : 'rgba(255,255,255,0.03)', alignItems: 'center', justifyContent: 'center' }}>
-                      {!isi ? <T style={{ color: 'rgba(255,255,255,0.25)', fontWeight: '900', fontSize: 21 }}>+</T> : null}
+                    <View pointerEvents="none" style={{ position: 'absolute', left: 3, right: 3, top: 3, bottom: 3, borderRadius: 18, borderWidth: 2, borderStyle: isi ? 'solid' : 'dashed', borderColor: isi ? 'transparent' : 'rgba(60,40,15,0.45)', backgroundColor: 'rgba(138,90,52,0.32)', alignItems: 'center', justifyContent: 'center' }}>
+                      {!isi ? <T style={judul(24, 'rgba(255,255,255,0.8)')}>+</T> : null}
                     </View>
                   ) : null}
                 </Pressable>
@@ -691,7 +642,7 @@ export const BacteriaDisaster = ({ onSelesai }: { onSelesai: () => void }) => {
           {st.peluru.map((p) => {
             const d = p.ledak ? 15 : 11;
             return (
-              <View key={p.id} pointerEvents="none" style={{ position: 'absolute', left: p.x - d / 2, top: laneH * (p.lane + 0.5) - (p.ledak ? 8 : 5.5), width: d, height: p.ledak ? d : 10, borderRadius: d / 2, backgroundColor: p.warna, borderWidth: 2, borderColor: p.ledak ? '#C96A1F' : '#6F9E1F' }} />
+              <View key={p.id} pointerEvents="none" style={{ position: 'absolute', left: p.x - d / 2, top: laneH * (p.lane + 0.5) - (p.ledak ? 8 : 5.5), width: d, height: p.ledak ? d : 10, borderRadius: d / 2, backgroundColor: p.warna, borderWidth: 2, borderColor: TINTA }} />
             );
           })}
           {st.musuh.map((m) => (
@@ -714,26 +665,26 @@ export const BacteriaDisaster = ({ onSelesai }: { onSelesai: () => void }) => {
             }
             return (
               <View key={e.id} pointerEvents="none" style={{ position: 'absolute', left: e.x - 14, top: e.y - maju * 24, opacity: 1 - maju * maju, transform: [{ scale: 1 + (1 - maju) * 0.12 }] }}>
-                <T style={{ color: e.warna, fontWeight: '900', fontSize: 13, textShadowColor: 'rgba(0,0,0,0.55)', textShadowRadius: 3 }}>{e.teks}</T>
+                <T style={{ ...judul(18, e.warna), textShadowColor: TINTA, textShadowRadius: 4 }}>{e.teks}</T>
               </View>
             );
           })}
           {umpan != null ? (
             <View pointerEvents="none" style={{ position: 'absolute', top: 8, left: 0, right: 0, alignItems: 'center' }}>
-              <View style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: '#FFFFFF', elevation: 3 }}>
-                <T style={{ color: W.merahTua, fontWeight: '900', fontSize: 11 }}>{umpan}</T>
+              <View style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, borderWidth: 2, borderColor: TINTA, backgroundColor: '#FFFFFF' }}>
+                <T style={judul(14, W.merahTua)}>{umpan}</T>
               </View>
             </View>
           ) : null}
           {sisaBanner > 0 ? (
             <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: st.h * 0.36, alignItems: 'center', opacity: Math.min(1, sisaBanner / 10), transform: [{ scale: 1 + Math.max(0, (sisaBanner - 38) / 90) }] }}>
-              <View style={{ paddingHorizontal: 18, paddingVertical: 8, borderRadius: 18, backgroundColor: 'rgba(17,10,32,0.8)', borderWidth: 2, borderColor: W.kuning }}>
-                <T style={{ ...judul(20, W.kuning) }}>{t('game_disaster_gelombang', { n: String(st.gelombang) })}</T>
+              <View style={{ paddingHorizontal: 18, paddingVertical: 8, borderRadius: 18, backgroundColor: '#8E47B8', borderWidth: 3, borderColor: TINTA }}>
+                <T style={judul(24, '#FFFFFF')}>{t('game_disaster_gelombang', { n: String(st.gelombang) })}</T>
               </View>
             </View>
           ) : null}
         </LinearGradient>
-      </View>
+      </Arena>
     </View>
   );
 };

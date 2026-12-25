@@ -17,10 +17,12 @@ import { FOTO_MAKANAN, GAMBAR } from '../assets';
 import { useApp } from '../context';
 import { t } from '../i18n';
 import { daftarInformasi, daftarOlahraga, daftarQuest, catatOlahraga, catatQuest, isiInformasi, judulInformasi, judulQuest, klaimQuest, namaOlahraga } from '../services/aktivitas';
+import { antre } from '../services/api';
 import { authState, logout, ubahProfil } from '../services/auth';
 import { bahasaState, gantiBahasa } from '../services/bahasa';
 import { daftarMakanan, namaMakanan, simpanMakanan } from '../services/beranda';
 import { ambilStreak, leaderboard, pulihkanStreak } from '../services/gamifikasi';
+import { SEHARI } from '../services/pramuat';
 import { sinkronkanPengingatStreak } from '../services/pengingat';
 import { riwayatSurvei } from '../services/survei';
 import { beliItem, daftarToko, namaItem, pakaiItem } from '../services/toko';
@@ -32,6 +34,7 @@ import { PratinjauBaju } from '../zimo';
 import { KotakDialog } from '../context';
 import { PengingatPanel } from './pengingat';
 import { DuniaPanel } from './dunia';
+import { KATEGORI, SuapiPanel } from './suapi';
 
 // Jenis makan default berdasarkan jam sekarang
 export const jenisMakanSekarang = (): JenisMakan => {
@@ -185,7 +188,7 @@ export const ImtPanel = ({ data }: { data: BerandaModel }) => {
         <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 24 }}>
           {kartuUtama(s)}
           <View style={{ height: 14 }} />
-          <MuatData<SurveiModel[]> ambil={riwayatSurvei} builder={(riwayat) => perkembangan(riwayat)} />
+          <MuatData<SurveiModel[]> kunci="riwayat_survei" ambil={riwayatSurvei} builder={(riwayat) => perkembangan(riwayat)} />
           <View style={{ height: 14 }} />
           <View style={{ alignItems: 'center' }}>
             {!data.perluSurvei ? (
@@ -241,6 +244,8 @@ export const StreakPanel = () => {
     >
       <MuatData<StreakStatus>
         key={kunci}
+        kunci="streak"
+        basi={() => null}
         ambil={ambil}
         warnaLoading="#FFFFFF"
         builder={(streak) => (
@@ -343,6 +348,7 @@ export const LeaderboardPanel = ({ data }: { data?: BerandaModel }) => (
     judul={t('leaderboard')}
   >
     <MuatData<Leaderboard>
+      kunci="leaderboard"
       ambil={leaderboard}
       warnaLoading="#FFFFFF"
       builder={(hasil) => (
@@ -467,6 +473,8 @@ export const InformasiPanel = () => {
     >
       {buka == null ? (
         <MuatData<Informasi[]>
+          kunci="informasi"
+          segar={SEHARI}
           ambil={daftarInformasi}
           warnaLoading="#FFFFFF"
           builder={(daftar) => (
@@ -573,6 +581,8 @@ export const OlahragaPanel = () => {
       judul={t('olahraga')}
     >
       <MuatData<Olahraga[]>
+        kunci="olahraga"
+        segar={SEHARI}
         ambil={daftarOlahraga}
         warnaLoading="#FFFFFF"
         builder={(daftar) => (
@@ -600,13 +610,16 @@ export const OlahragaPanel = () => {
 };
 
 // ---------- Quest ----------
-const KartuQuest = ({ quest, onUbah }: { quest: Quest; onUbah: () => Promise<void> }) => {
+const KartuQuest = ({ quest, kirim, ubah }: { quest: Quest; kirim: (kerja: () => Promise<unknown>) => void; ubah: (fn: (daftar: Quest[]) => Quest[]) => void }) => {
   const { showSnack } = useApp();
+  const ganti = (isi: Partial<Quest>) => ubah((daftar) => daftar.map((q) => (q.id === quest.id ? { ...q, ...isi } : q)));
   const bisaKlaim = quest.progres >= quest.target && !quest.diklaim;
-  const klaim = async () => {
-    const koin = await klaimQuest(quest.id);
-    if (koin != null) showSnack(`🪙 ${t('dapat_koin', { n: String(koin) })}`);
-    await onUbah();
+  const klaim = () => {
+    ganti({ diklaim: true });
+    kirim(async () => {
+      const koin = await klaimQuest(quest.id);
+      if (koin != null) showSnack(`🪙 ${t('dapat_koin', { n: String(koin) })}`);
+    });
   };
   return (
     <View style={{ paddingHorizontal: 14, paddingVertical: 12, backgroundColor: '#FFFFFF', borderRadius: 18 }}>
@@ -615,9 +628,9 @@ const KartuQuest = ({ quest, onUbah }: { quest: Quest; onUbah: () => Promise<voi
         {quest.manual && quest.progres < quest.target ? (
           <Pressable
             hitSlop={6}
-            onPress={async () => {
-              await catatQuest(quest.kode);
-              await onUbah();
+            onPress={() => {
+              ganti({ progres: quest.progres + 1 });
+              kirim(() => catatQuest(quest.kode));
             }}
             style={{ paddingHorizontal: 4, paddingVertical: 2 }}
           >
@@ -639,7 +652,22 @@ const KartuQuest = ({ quest, onUbah }: { quest: Quest; onUbah: () => Promise<voi
   );
 };
 
-export const QuestPanel = () => (
+// Kirim perubahan satu per satu, muat ulang sekali setelah yang terakhir selesai
+const useKirim = () => {
+  const tertunda = useRef(0);
+  return (kerja: () => Promise<unknown>, muatUlang: () => Promise<void>) => {
+    tertunda.current++;
+    antre(kerja)
+      .catch(() => {})
+      .then(() => {
+        if (--tertunda.current === 0) muatUlang();
+      });
+  };
+};
+
+export const QuestPanel = () => {
+  const kirim = useKirim();
+  return (
   <PanelKerangka
     warna={W.biru}
     warnaLencana={W.kuning}
@@ -651,33 +679,55 @@ export const QuestPanel = () => (
     judul={t('quest_harian')}
   >
     <MuatData<Quest[]>
+      kunci="quest"
+      basi={() => null}
       ambil={daftarQuest}
       warnaLoading="#FFFFFF"
-      builder={(daftar, muatUlang) => (
+      builder={(daftar, muatUlang, ubah) => (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 4, paddingBottom: 22 }}>
           {daftar.map((q) => (
             <View key={q.id} style={{ marginBottom: 12 }}>
-              <KartuQuest quest={q} onUbah={muatUlang} />
+              <KartuQuest quest={q} kirim={(kerja) => kirim(kerja, muatUlang)} ubah={ubah} />
             </View>
           ))}
         </ScrollView>
       )}
     />
   </PanelKerangka>
-);
+  );
+};
 
 // ---------- Toko ----------
-const KartuItem = ({ item, onUbah }: { item: ItemToko; onUbah: () => Promise<void> }) => {
+const KartuItem = ({
+  item,
+  tinggi,
+  kirim,
+  ubah,
+}: {
+  item: ItemToko;
+  tinggi: number;
+  kirim: (kerja: () => Promise<unknown>) => void;
+  ubah: (fn: (daftar: ItemToko[]) => ItemToko[]) => void;
+}) => {
   const { showSnack, showDialog, tutupDialog } = useApp();
   const latar = item.jenis === 'latar';
   const warna = latar ? item.warna.split(',').filter(Boolean).map(hex) : null;
-  const ketuk = async () => {
-    if (item.dimiliki) {
-      const error = await pakaiItem(item.id, !item.dipakai);
+  // Aturan sama dengan server: satu latar, satu baju per posisi
+  const pakai = (nilai: boolean) => {
+    ubah((daftar) =>
+      daftar.map((x) => {
+        if (x.id === item.id) return { ...x, dimiliki: true, dipakai: nilai };
+        const sama = x.jenis === item.jenis && (item.jenis === 'latar' || x.posisi === item.posisi);
+        return nilai && sama ? { ...x, dipakai: false } : x;
+      }),
+    );
+    kirim(async () => {
+      const error = await pakaiItem(item.id, nilai);
       if (error != null) showSnack(error);
-      await onUbah();
-      return;
-    }
+    });
+  };
+  const ketuk = async () => {
+    if (item.dimiliki) return pakai(!item.dipakai);
     const beli = await showDialog<boolean>(
       <KotakDialog
         judul={namaItem(item)}
@@ -691,11 +741,10 @@ const KartuItem = ({ item, onUbah }: { item: ItemToko; onUbah: () => Promise<voi
     if (beli !== true) return;
     const error = await beliItem(item.id);
     if (error != null) return showSnack(error === 'Koin tidak cukup' ? t('koin_kurang') : error);
-    await pakaiItem(item.id, true);
-    await onUbah();
+    pakai(true);
   };
   return (
-    <BouncyTap onTap={ketuk}>
+    <BouncyTap onTap={ketuk} style={{ height: tinggi }}>
       <View style={{ flex: 1, alignItems: 'center' }}>
         <View
           style={{
@@ -740,6 +789,7 @@ const KartuItem = ({ item, onUbah }: { item: ItemToko; onUbah: () => Promise<voi
 
 export const TokoPanel = ({ jenis }: { jenis: string }) => {
   const { width } = useWindowDimensions();
+  const kirim = useKirim();
   const baju = jenis === 'baju';
   const itemW = (width - 40 - 20) / 3;
   const itemH = itemW / 0.72;
@@ -754,14 +804,15 @@ export const TokoPanel = ({ jenis }: { jenis: string }) => {
       judul={t(baju ? 'baju' : 'toko')}
     >
       <MuatData<ItemToko[]>
+        kunci={`toko_${jenis}`}
         ambil={() => daftarToko(jenis)}
         warnaLoading="#FFFFFF"
-        builder={(daftar, muatUlang) => (
+        builder={(daftar, muatUlang, ubah) => (
           <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 22 }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
               {daftar.map((it) => (
                 <View key={it.id} style={{ width: itemW, height: itemH, marginBottom: 12 }}>
-                  <KartuItem item={it} onUbah={muatUlang} />
+                  <KartuItem item={it} tinggi={itemH} kirim={(kerja) => kirim(kerja, muatUlang)} ubah={ubah} />
                 </View>
               ))}
             </View>
@@ -799,7 +850,7 @@ export const PengaturanPanel = ({ data }: { data: BerandaModel }) => {
   const ubahPassword = async () => {
     const perluLama = data.user.punyaPassword;
     if (cBaru.text.length === 0 || (perluLama && cLama.text.length === 0)) return setPesanPassword({ teks: t('isi_semua'), ok: false });
-    if (cBaru.text.length < 3) return setPesanPassword({ teks: t('password_pendek'), ok: false });
+    if (cBaru.text.length < 8) return setPesanPassword({ teks: t('password_pendek'), ok: false });
     if (cBaru.text !== cUlang.text) return setPesanPassword({ teks: t('password_tidak_sama'), ok: false });
     setLoadingPassword(true);
     const error = await ubahProfil({ passwordLama: cLama.text, passwordBaru: cBaru.text });
@@ -934,9 +985,7 @@ export const PengaturanPanel = ({ data }: { data: BerandaModel }) => {
 };
 
 // ---------- Cobain (katalog makanan) ----------
-const KATEGORI = ['buah', 'sayur', 'karbo', 'protein', 'minuman', 'camilan'];
-
-const DetailCobain = ({ makanan }: { makanan: Makanan }) => {
+const DetailCobain = ({ makanan, onSuapi }: { makanan: Makanan; onSuapi: () => void }) => {
   const { tutupPanel, showSnack } = useApp();
   const [gram, setGram] = useState('100');
   const [loading, setLoading] = useState(false);
@@ -984,6 +1033,19 @@ const DetailCobain = ({ makanan }: { makanan: Makanan }) => {
         {nilai(t('protein'), Math.round(makanan.protein * f), W.pink)}
       </View>
       <View style={{ height: 18 }} />
+      <Tombol
+        warna={W.kuning}
+        warnaTeks={W.teks}
+        ikon="restaurant"
+        onTap={() => {
+          tutupPanel();
+          onSuapi();
+        }}
+        style={{ alignSelf: 'stretch' }}
+      >
+        {t('suapi_tombol')}
+      </Tombol>
+      <View style={{ height: 10 }} />
       <Tombol onTap={loading ? undefined : catat} loading={loading} style={{ alignSelf: 'stretch' }}>
         {t('catat_makan')}
       </Tombol>
@@ -991,7 +1053,7 @@ const DetailCobain = ({ makanan }: { makanan: Makanan }) => {
   );
 };
 
-export const CobainPanel = () => {
+export const CobainPanel = ({ data }: { data: BerandaModel }) => {
   const { width } = useWindowDimensions();
   const { bukaPanel } = useApp();
   const [pilih, setPilih] = useState('buah');
@@ -1009,11 +1071,27 @@ export const CobainPanel = () => {
       judul={t('cobain')}
     >
       <MuatData<Makanan[]>
+        kunci="makanan"
+        segar={SEHARI}
         ambil={daftarMakanan}
         builder={(daftar) => {
           const tampil = daftar.filter((m) => m.kategori === pilih);
+          const suapi = (makanan?: Makanan) => bukaPanel(<SuapiPanel daftar={daftar} awal={makanan} baju={data.baju} status={data.survei?.status} />);
           return (
             <View style={{ flex: 1 }}>
+              <View style={{ paddingHorizontal: 22, marginBottom: 10 }}>
+                <BouncyTap onTap={() => suapi()}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', height: 84, paddingLeft: 12, paddingRight: 13, borderRadius: 20, backgroundColor: W.kuning, overflow: 'hidden' }}>
+                    <Image source={GAMBAR.zimo_semangat} style={{ width: 62, height: 98, marginTop: 24 }} resizeMode="contain" />
+                    <View style={{ width: 10 }} />
+                    <View style={{ flex: 1 }}>
+                      <T style={judul(22, W.teks)}>{t('suapi_judul')}</T>
+                      <T style={{ color: W.teks, fontWeight: '600', fontSize: 11.5, lineHeight: 16, marginTop: 1 }}>{t('suapi_banner')}</T>
+                    </View>
+                    <MaterialIcons name="chevron-right" size={24} color={W.teks} />
+                  </View>
+                </BouncyTap>
+              </View>
               <View style={{ paddingHorizontal: 22, marginBottom: 10 }}>
                 <BouncyTap onTap={() => bukaPanel(<DuniaPanel />)}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', padding: 13, borderRadius: 20, backgroundColor: W.biru }}>
@@ -1043,7 +1121,7 @@ export const CobainPanel = () => {
               <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 4, paddingBottom: 22 }}>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
                   {tampil.map((m) => (
-                    <BouncyTap key={m.id} onTap={() => bukaPanel(<DetailCobain makanan={m} />)} style={{ width: itemW, height: itemH, marginBottom: 12 }}>
+                    <BouncyTap key={m.id} onTap={() => bukaPanel(<DetailCobain makanan={m} onSuapi={() => suapi(m)} />)} style={{ width: itemW, height: itemH, marginBottom: 12 }}>
                       <View style={{ flex: 1, alignItems: 'center' }}>
                         <View style={{ flex: 1, alignSelf: 'stretch', backgroundColor: '#FFFFFF', borderRadius: 18, padding: 3 }}>
                           <View style={{ flex: 1, borderRadius: 15, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>

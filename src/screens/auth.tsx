@@ -17,10 +17,12 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { GAMBAR } from '../assets';
 import { useApp } from '../context';
 import { t } from '../i18n';
-import { AppConfig } from '../services/api';
-import { authState, login, loginGoogle, loginGoogleToken, muatGoogleWeb, pulihkanSesi, register, sudahLogin } from '../services/auth';
+import { AppConfig, muatToken } from '../services/api';
+import { authState, login, loginGoogle, loginGoogleToken, muatGoogleWeb, pulihkanSesi, register, setAuthUser, sudahLogin } from '../services/auth';
 import { bahasaState, gantiBahasa } from '../services/bahasa';
+import { bacaCache, muatCache } from '../services/cache';
 import { FONT, W } from '../theme';
+import type { BerandaModel } from '../types';
 import { Aman, Bendera, BouncyTap, IkonNama, Input, T, Tombol } from '../ui';
 import { PilihanTombol } from '../widgets';
 
@@ -37,7 +39,19 @@ export const SplashScreen = () => {
     Animated.timing(fade, { toValue: 1, duration: 500, delay: 500, useNativeDriver: true }).start();
     let aktif = true;
     (async () => {
-      await Promise.all([pulihkanSesi(), delay(1800)]);
+      await Promise.all([muatToken(), muatCache()]);
+      const beranda = bacaCache<BerandaModel>('beranda');
+      const cek = pulihkanSesi();
+      if (beranda != null && sudahLogin()) {
+        // Pernah masuk: langsung ke beranda, sesi dicek di belakang layar
+        setAuthUser(beranda.data.user);
+        cek.then(() => {
+          if (!sudahLogin()) go('login');
+        });
+        await delay(1100);
+      } else {
+        await Promise.all([cek, delay(1100)]);
+      }
       if (!aktif) return;
       if (!bahasaState.sudahPilih) return go('bahasa');
       if (!sudahLogin()) return go('login');
@@ -395,7 +409,7 @@ export const RegisterScreen = () => {
 
   const daftar = async () => {
     if (nama.trim().length === 0 || email.trim().length === 0 || password.length === 0) return showSnack(t('isi_semua'));
-    if (password.length < 3) return showSnack(t('password_pendek'));
+    if (password.length < 8) return showSnack(t('password_pendek'));
     setLoading(true);
     const error = await register(nama.trim(), email.trim(), password);
     setLoading(false);

@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { hapusCache } from './cache';
+
 export const AppConfig = {
   baseUrl: 'https://zimo-api.vercel.app',
   googleClientId: '474607458985-lu1pjm32e0fnm3tgce25voe53gs8t5vb.apps.googleusercontent.com',
@@ -20,6 +22,8 @@ export const muatToken = async (): Promise<void> => {
 
 export const simpanToken = async (nilai: string | null | undefined): Promise<void> => {
   token = nilai ?? null;
+  // Ganti akun = data akun sebelumnya tidak boleh terlihat
+  await hapusCache();
   if (nilai == null) await AsyncStorage.removeItem(AppConfig.kunciToken);
   else await AsyncStorage.setItem(AppConfig.kunciToken, nilai);
 };
@@ -70,6 +74,15 @@ export const get = (path: string): Promise<Hasil> => kirim('GET', path);
 
 export const post = (path: string, body: Record<string, any>, batasWaktu?: number): Promise<Hasil> =>
   kirim('POST', path, body, batasWaktu);
+
+// Perubahan yang sudah ditampilkan duluan di layar dikirim berurutan di belakang
+let antrean: Promise<unknown> = Promise.resolve();
+export const antre = <T>(kerja: () => Promise<T>): Promise<T> => {
+  const hasil = antrean.then(kerja);
+  antrean = hasil.catch(() => {});
+  return hasil;
+};
+export const tungguAntrean = (): Promise<unknown> => antrean;
 
 // Untuk data yang ditampilkan: gagal = lempar Error berisi pesan (ditangkap MuatData)
 export const ambil = async (path: string): Promise<Hasil> => {

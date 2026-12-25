@@ -111,7 +111,8 @@ export const BouncyTap = ({
       onPress={onTap}
       style={style}
     >
-      <Animated.View style={{ transform: [{ scale: skala }] }}>{children}</Animated.View>
+      {/* Tombol bertinggi tetap: isinya ikut setinggi itu, kalau tidak isi ber-flex jadi gepeng */}
+      <Animated.View style={[{ transform: [{ scale: skala }] }, StyleSheet.flatten(style)?.height != null ? { height: '100%' } : null]}>{children}</Animated.View>
     </Pressable>
   );
 };

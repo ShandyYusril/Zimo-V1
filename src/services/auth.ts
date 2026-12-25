@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 import type { UserModel } from '../types';
-import { AppConfig, ambilToken, get, muatToken, post, simpanToken } from './api';
+import { AppConfig, ambilToken, get, post, simpanToken } from './api';
 
 export const parseUser = (json: any): UserModel => ({
   id: Number(json.id),
@@ -103,9 +103,9 @@ const masuk = async (path: string, body: Record<string, any>): Promise<string | 
   return null;
 };
 
+// Token dibaca lebih dulu lewat muatToken.
 // Cek token tersimpan: token ditolak server (401) = hapus, server mati = tetap dianggap login
 export const pulihkanSesi = async (): Promise<void> => {
-  await muatToken();
   if (!sudahLogin()) return;
   const hasil = await get('auth/me.php');
   if (hasil.success === true) {

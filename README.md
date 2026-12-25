@@ -1,8 +1,8 @@
 # Zimo React Native
 
-Port React Native berbasis Expo untuk aplikasi Zimo. Project ini menargetkan Android dan iOS dari satu codebase dan tetap memakai backend PHP yang sama:
+Aplikasi Zimo berbasis Expo (React Native) untuk Android, iOS, dan web dari satu codebase. Backend-nya PHP, ada di folder `../backend`, dan alamatnya diatur di `src/services/api.ts`:
 
-`https://apiaplikasi.jokiweb.com/fluttergamezimo`
+`https://zimo-api.vercel.app`
 
 ## Menjalankan
 
@@ -11,28 +11,35 @@ npm install
 npm start
 ```
 
-Lalu pilih Android atau iOS dari Expo CLI. Untuk native build:
+Lalu pilih Android, iOS, atau web dari Expo CLI. Untuk native build:
 
 ```bash
 npm run android
 npm run ios
 ```
 
-Validasi TypeScript:
+Zimo 3D memakai `expo-gl`, yaitu modul native. Kalau memakai development build, build ulang aplikasinya sekali setelah `npm install`.
+
+Validasi TypeScript dan build web:
 
 ```bash
 npm run typecheck
+npm run build
 ```
 
-## Cakupan port
+## Isi aplikasi
 
-- Splash dan pilihan bahasa Indonesia/English dengan persistensi AsyncStorage.
-- Login, register, pemulihan token, dan logout melalui endpoint PHP existing.
-- Survei gizi 11 langkah, penyimpanan ke `survei/simpan.php`, hasil risiko anemia, dan hasil BMI.
-- Beranda Zimo dengan metrik asupan, koin, pengingat survei, menu fitur, serta modal panel.
-- Survei ulang dari beranda mempertahankan nama karakter lama.
-- Aset karakter utama dipindahkan ke `assets/`.
+- Splash, pilihan bahasa Indonesia/English, login email dan Google, register.
+- Survei gizi 11 langkah, hasil risiko anemia, dan hasil IMT.
+- Beranda dengan Zimo 3D (`src/zimo3d/`), metrik asupan, koin, streak, quest, toko, olahraga, dan pengingat.
+- Catat makan manual atau lewat foto yang dikenali AI.
+- 11 mini game (`src/games/`). Tampilan bersama ada di `desain.tsx`, gambar dunia tiap game di `latar.tsx`.
+- Instan (story makanan), teman, dan obrolan (`src/instan/`).
 
-Game interaktif dan panel data detail yang masih ada di Flutter dapat dipindahkan sebagai iterasi berikutnya di dalam modal/panel yang sudah disiapkan. Backend tidak perlu diubah untuk menjalankan port ini.
+## Backend
 
-Kode Flutter/Dart lama diarsipkan di folder `_flutter_backup/` (di luar project ini) dan tidak dipakai lagi.
+- Lokal: XAMPP + MySQL. Impor `backend/db_sql/zimo_flutter.sql` lalu `migrasi_instan.sql`, dan salin `rahasia.contoh.php` menjadi `rahasia.php`.
+- Produksi: Vercel + PostgreSQL (Neon). Untuk database baru, jalankan `backend/db_sql/postgres.sql`.
+- Environment Variables di Vercel: `DATABASE_URL`, `JWT_SECRET` (teks acak panjang), dan `DEEPSEEK_API_KEY`.
+
+Kode Flutter/Dart lama diarsipkan di `_flutter_backup/` (tidak ikut git) dan tidak dipakai lagi.

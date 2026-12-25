@@ -1,6 +1,7 @@
-import type { JawabanSurvei, Kebutuhan, SurveiModel } from '../types';
+import type { BerandaModel, JawabanSurvei, Kebutuhan, SurveiModel } from '../types';
 import { ambil, post } from './api';
 import { perbaruiUser } from './auth';
+import { bacaCache, ubahCache } from './cache';
 
 export const parseSurvei = (json: any): SurveiModel => ({
   id: Number(json.id),
@@ -65,7 +66,11 @@ export const simpanSurvei = async (
   const hasil = await post('survei/simpan.php', jawabanJson(jawaban));
   if (hasil.success !== true) return [null, hasil.message != null ? String(hasil.message) : null];
   perbaruiUser(hasil);
-  return [parseSurvei(hasil.survei), null];
+  const survei = parseSurvei(hasil.survei);
+  // Beranda langsung memakai hasil baru (bentuk tubuh Zimo, kebutuhan harian)
+  const beranda = bacaCache<BerandaModel>('beranda');
+  if (beranda != null) ubahCache('beranda', { ...beranda.data, survei, perluSurvei: false });
+  return [survei, null];
 };
 
 // Terbaru dulu

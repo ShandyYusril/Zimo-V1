@@ -310,6 +310,7 @@ export const TemanPanel = ({ onBerubah }: { onBerubah: () => void }) => (
     tinggi={0.8}
   >
     <MuatData<RingkasanTeman>
+      kunci="teman"
       ambil={ambilTeman}
       warnaLoading="#FFFFFF"
       builder={(data, muatUlang) => <IsiTeman data={data} muatUlang={muatUlang} onBerubah={onBerubah} />}

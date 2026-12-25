@@ -186,7 +186,8 @@ export const ZimoKarakter = ({
   const kode = useMemo(() => urutkanBaju(baju), [baju]);
   return (
     <View style={{ height: tinggi, aspectRatio: 192 / 304, overflow: klip ? 'hidden' : 'visible' }}>
-      <Image source={gambarZimo(gambar)} style={StyleSheet.absoluteFill} resizeMode="contain" />
+      {/* Ukuran harus disebut: tanpa ini gambar tampil sebesar file aslinya, bukan sebesar tinggi yang diminta */}
+      <Image source={gambarZimo(gambar)} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} resizeMode="contain" />
       {kedip ? (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <View style={{ position: 'absolute', left: '34.5%', top: '26.7%', width: '8.6%', height: '4.2%', borderRadius: 99, backgroundColor: '#B1FEDA' }} />
@@ -247,18 +248,23 @@ export const PratinjauBaju = ({ kode, posisi }: { kode: string; posisi: string }
 
 // Efek 3D: gerak otomatis (napas, ayun, melayang), parallax, kedalaman, reaksi sentuh,
 // dan bentuk tubuh menyesuaikan status gizi (kurus lebih ramping, lebih/obesitas lebih besar)
+// Status gizi pengguna, diisi beranda. Zimo 2D (pembuka game) ikut kurus/gemuk tanpa perlu dioper satu-satu
+export const statusZimo: { kini?: string } = {};
+
 export const ZimoInteraktif = ({
   tinggi,
   gambar = 'zimo_normal',
   baju = [],
-  status,
+  status = statusZimo.kini,
   mode = 'ringan',
+  naikBalon = 0,
 }: {
   tinggi: number;
   gambar?: string;
   baju?: PakaiBaju[];
   status?: string;
   mode?: 'ringan' | 'panggung';
+  naikBalon?: number; // geser balon sapaan ke atas supaya tidak menutupi kepala
 }) => {
   const panggung = mode === 'panggung';
   const [gambarAktif, setGambarAktif] = useState(gambar);
@@ -510,7 +516,7 @@ export const ZimoInteraktif = ({
           pointerEvents="none"
           style={{
             position: 'absolute',
-            top: 0,
+            top: -naikBalon,
             left: 0,
             maxWidth: '74%',
             backgroundColor: '#FFFFFF',

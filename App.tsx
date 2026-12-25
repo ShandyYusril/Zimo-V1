@@ -6,7 +6,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { AppProvider, useApp } from './src/context';
 import { muatBahasa } from './src/services/bahasa';
 import { siapkanNotifikasi, sinkronkanPengingatStreak } from './src/services/pengingat';
-import { bunyiKlik, jedaMusik, lanjutMusik, mulaiMusik } from './src/services/suara';
+import { bunyiSentuh, jedaMusik, lanjutMusik, mulaiMusik, siapkanKlik } from './src/services/suara';
 import { W } from './src/theme';
 import { AnemiaScreen, HasilGiziScreen, SalamScreen, SurveiScreen, TelurScreen } from './src/screens/survei';
 import { BahasaScreen, LoginScreen, RegisterScreen, SplashScreen } from './src/screens/auth';
@@ -37,6 +37,7 @@ const Isi = () => {
 
   useEffect(() => {
     muatBahasa();
+    siapkanKlik();
     siapkanNotifikasi().catch(() => {});
     mulaiMusik().catch(() => {});
   }, []);
@@ -80,7 +81,7 @@ const Isi = () => {
     <View
       style={{ flex: 1, backgroundColor: W.krem }}
       onStartShouldSetResponderCapture={() => {
-        bunyiKlik();
+        bunyiSentuh();
         return false;
       }}
     >
