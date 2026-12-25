@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BAHU, bahanGaris, bahanKulit, buatTulang, jariBadan, jaringBadan, perbaruiTulang, PINGGUL, PIPIH } from './badan';
 
 // Model 3D Zimo, dibangun dari kode (tanpa file model/tekstur) supaya ringan dan jalan di expo-gl.
 // Ukuran mengikuti gambar 2D 192 x 304: 1 satuan = 100 piksel, kaki di y = 0, wajah menghadap +z.
@@ -7,10 +8,10 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 const HIJAU = '#B1FEDA';
 const HITAM = '#151515';
 const LEHER = 1.55;
-const KEPALA = { y: 2.29 - LEHER, rx: 0.84, ry: 0.77, rz: 0.76 };
-const PIPIH = 0.84; // badan sedikit pipih dari samping
+// Kepala seperti jamur: kubah tinggi di atas, lebar dan agak datar di bawah
+const KEPALA = { y: 0.61, rx: 0.885, atas: 0.84, bawah: 0.69, rz: 0.81 };
 
-export type Reaksi = 'kaget' | 'lambai' | 'semangat';
+export type Reaksi = 'kaget' | 'lambai' | 'semangat' | 'jempol';
 
 // Bentuk badan menurut status gizi: [lebar, tinggi, tebal depan-belakang]
 const BENTUK: Record<string, [number, number, number]> = {
@@ -22,34 +23,27 @@ const BENTUK: Record<string, [number, number, number]> = {
 
 type Permukaan = (x: number, y: number) => number;
 
-// Jari-jari badan menurut tinggi
-const PROFIL: [number, number][] = [
-  [0.26, 0.02],
-  [0.28, 0.34],
-  [0.36, 0.52],
-  [0.5, 0.59],
-  [0.7, 0.605],
-  [0.92, 0.585],
-  [1.12, 0.55],
-  [1.3, 0.5],
-  [1.46, 0.42],
-  [1.62, 0.34],
-];
-const jariBadan = (y: number): number => {
-  for (let i = 1; i < PROFIL.length; i++) {
-    const [y1, r1] = PROFIL[i];
-    const [y0, r0] = PROFIL[i - 1];
-    if (y <= y1) return r0 + (r1 - r0) * Math.max(0, (y - y0) / (y1 - y0));
-  }
-  return PROFIL[PROFIL.length - 1][1];
-};
-
 const zBadan: Permukaan = (x, y) => PIPIH * Math.sqrt(Math.max(0.0001, jariBadan(y) ** 2 - x * x));
-const zKepala: Permukaan = (x, y) =>
-  KEPALA.rz * Math.sqrt(Math.max(0.0001, 1 - (x / KEPALA.rx) ** 2 - ((y - KEPALA.y) / KEPALA.ry) ** 2));
+// Lebar kepala (0..1) menurut tinggi
+const lebarKepala = (y: number): number => {
+  const v = y - KEPALA.y;
+  const p = v > 0 ? 2.1 : 2.45;
+  return Math.max(0, 1 - (Math.abs(v) / (v > 0 ? KEPALA.atas : KEPALA.bawah)) ** p) ** (1 / p);
+};
+const zKepala: Permukaan = (x, y) => KEPALA.rz * Math.sqrt(Math.max(0.0001, lebarKepala(y) ** 2 - (x / KEPALA.rx) ** 2));
 
-const halus = (titik: [number, number][], n = 40): THREE.Vector2[] =>
-  new THREE.SplineCurve(titik.map(([y, r]) => new THREE.Vector2(r, y))).getPoints(n);
+const buatKepala = (): THREE.BufferGeometry => {
+  const p: THREE.Vector2[] = [];
+  const N = 44;
+  for (let i = 0; i <= N; i++) {
+    const c = -Math.cos((i / N) * Math.PI);
+    const y = KEPALA.y + c * (c > 0 ? KEPALA.atas : KEPALA.bawah);
+    p.push(new THREE.Vector2(i === 0 || i === N ? 0 : lebarKepala(y) * KEPALA.rx, y));
+  }
+  const g = new THREE.LatheGeometry(p, 64);
+  g.scale(1, 1, KEPALA.rz / KEPALA.rx);
+  return g;
+};
 
 // Selubung mengikuti badan, untuk baju
 const selubung = (y0: number, y1: number, tebal: number, n = 18): THREE.LatheGeometry => {
@@ -74,10 +68,10 @@ const tempelan = (z: Permukaan, cx: number, cy: number, rx: number, ry: number, 
   return g;
 };
 
-const garisWajah = (titik: [number, number][], tebal: number, naik = 0.005): THREE.TubeGeometry =>
+const garisWajah = (titik: [number, number][], tebal: number, naik = 0.005, ruas = 24): THREE.TubeGeometry =>
   new THREE.TubeGeometry(
     new THREE.CatmullRomCurve3(titik.map(([x, y]) => new THREE.Vector3(x, y, zKepala(x, y) + naik))),
-    24,
+    ruas,
     tebal,
     10,
   );
@@ -110,18 +104,18 @@ const tanpaSudut = (geo: THREE.BufferGeometry): THREE.BufferGeometry => {
   return satu;
 };
 
-// Garis tepi hitam khas Zimo: kulit luar yang hanya terlihat dari sisi belakangnya
-const buatGaris = (tebal: number): THREE.ShaderMaterial =>
-  new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    polygonOffset: true,
-    polygonOffsetFactor: 1,
-    polygonOffsetUnits: 2,
-    uniforms: { tebal: { value: tebal } },
-    vertexShader:
-      'uniform float tebal; void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); p.xyz += normalize(normalMatrix * normal) * tebal; gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'void main() { gl_FragColor = vec4(0.07, 0.07, 0.07, 1.0); }',
-  });
+// Cahaya utama dari kiri atas, cahaya tepi dari belakang supaya lengkung badan terbaca
+export const pasangLampu = (scene: THREE.Scene) => {
+  scene.add(new THREE.HemisphereLight('#FFFFFF', '#7FD9BC', 1.75));
+  for (const [warna, kuat, x, y, z] of [
+    ['#FFF4DC', 2.1, -2.6, 4.4, 4],
+    ['#D6F7FF', 1.5, 3.2, 2.6, -2.8],
+  ] as const) {
+    const l = new THREE.DirectionalLight(warna, kuat);
+    l.position.set(x, y, z);
+    scene.add(l);
+  }
+};
 
 export interface ModelZimo {
   akar: THREE.Group;
@@ -138,8 +132,9 @@ export interface ModelZimo {
 }
 
 export const buatZimo = (): ModelZimo => {
-  const garisTebal = buatGaris(0.034);
-  const garisTipis = buatGaris(0.02);
+  const tulang = buatTulang();
+  const garisKulit = bahanGaris(0.027);
+  const garisTipis = bahanGaris(0.018);
   const bahan = new Map<string, THREE.MeshStandardMaterial>();
   const cat = (warna: string, kasar = 0.5, duaSisi = false): THREE.MeshStandardMaterial => {
     const kunci = `${warna}|${kasar}|${duaSisi}`;
@@ -171,24 +166,37 @@ export const buatZimo = (): ModelZimo => {
   akar.add(gerak);
   const badan = new THREE.Group();
   gerak.add(badan);
-  const kulit = cat(HIJAU, 0.42);
+  // Satu jaring untuk badan, lengan, dan kaki. Grup di bawah hanya tulang dan tempat baju menempel.
+  const tubuh = pasang(gerak, jaringBadan(), bahanKulit(HIJAU, 'badan', tulang), bahanGaris(0.027, tulang));
+  tubuh.traverse((o) => (o.frustumCulled = false));
 
-  const geoBadan = new THREE.LatheGeometry(halus(PROFIL), 48);
-  pasang(badan, geoBadan, kulit, garisTebal).scale.z = PIPIH;
-  pasang(badan, tempelan(zBadan, 0, 0.92, 0.385, 0.44, 0.008), cat('#D3FFEA', 0.55));
-
-  for (const s of [-1, 1]) {
-    pasang(badan, new THREE.CapsuleGeometry(0.235, 0.22, 8, 24), kulit, garisTebal, [s * 0.31, 0.345, 0]);
-    const kaki = pasang(badan, new THREE.SphereGeometry(0.235, 24, 18), kulit, garisTebal, [s * 0.32, 0.135, 0.07]);
-    kaki.scale.set(1.04, 0.58, 1.16);
-  }
+  const kaki = [-1, 1].map((s) => {
+    const g = new THREE.Group();
+    g.position.set(s * PINGGUL[0], PINGGUL[1], 0);
+    badan.add(g);
+    return g;
+  });
 
   // Lengan di luar grup badan: kalau ikut dilebarkan, lengan yang terangkat jadi mencong
+  const kulitPolos = bahanKulit(HIJAU, 'polos');
+  const jempol: THREE.Group[] = [];
   const buatLengan = (s: number) => {
     const g = new THREE.Group();
-    g.position.set(s * 0.43, 1.33, 0);
     gerak.add(g);
-    pasang(g, new THREE.CapsuleGeometry(0.158, 0.4, 8, 24), kulit, garisTebal, [0, -0.27, 0]);
+    // Kepalan dengan jempol. Saat lengan terangkat ke samping: sumbu x grup = atas, -y = ujung tangan
+    const j = new THREE.Group();
+    j.position.y = -0.52;
+    j.visible = false;
+    g.add(j);
+    pasang(j, new THREE.SphereGeometry(1, 28, 20), kulitPolos, garisKulit).scale.set(0.205, 0.2, 0.19);
+    const ibu = pasang(j, new THREE.CapsuleGeometry(0.092, 0.13, 8, 20), kulitPolos, garisKulit, [s * 0.22, 0.045, 0.02]);
+    ibu.rotation.z = Math.PI / 2 - s * 0.22;
+    // Lipatan jari yang menggenggam
+    for (const x of [0.045, -0.045]) {
+      const lipat = [-0.115, -0.06, 0].map((y) => new THREE.Vector3(s * x, y, 0.19 * Math.sqrt(1 - (x / 0.205) ** 2 - (y / 0.2) ** 2) + 0.002));
+      pasang(j, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lipat), 10, 0.009, 6), cat('#1F5A49', 0.6));
+    }
+    jempol.push(j);
     return g;
   };
   const lenganKiri = buatLengan(-1);
@@ -198,12 +206,11 @@ export const buatZimo = (): ModelZimo => {
   const kepala = new THREE.Group();
   kepala.position.y = LEHER;
   gerak.add(kepala);
-  const bola = pasang(kepala, new THREE.SphereGeometry(1, 56, 40), kulit, garisTebal, [0, KEPALA.y, 0]);
-  bola.scale.set(KEPALA.rx, KEPALA.ry, KEPALA.rz);
+  pasang(kepala, buatKepala(), bahanKulit(HIJAU, 'kepala'), garisKulit);
 
   const mata: THREE.Group[] = [];
+  const mataSenyum: THREE.Mesh[] = []; // mata terpejam saat berkedip senang
   for (const s of [-1, 1]) {
-    pasang(kepala, tempelan(zKepala, s * 0.43, 0.42, 0.155, 0.15, 0.007), cat('#FF9DB0', 0.6));
     const g = new THREE.Group();
     const [x, y] = [s * 0.22, 0.61];
     g.position.set(x, y, zKepala(x, y));
@@ -212,19 +219,26 @@ export const buatZimo = (): ModelZimo => {
     pasang(g, new THREE.SphereGeometry(0.021, 12, 10), new THREE.MeshBasicMaterial({ color: '#FFFFFF' }), null, [-0.02, 0.03, 0.033]);
     kepala.add(g);
     mata.push(g);
+    const pejam = pasang(kepala, garisWajah([-0.085, -0.05, 0, 0.05, 0.085].map((d, i) => [x + d, y - 0.03 + [0, 0.045, 0.062, 0.045, 0][i]]), 0.018), cat(HITAM, 0.4));
+    pejam.visible = false;
+    mataSenyum.push(pejam);
   }
 
-  const senyum: [number, number][] = [
-    [-0.13, 0.485],
-    [-0.08, 0.425],
-    [0, 0.4],
-    [0.08, 0.425],
-    [0.13, 0.485],
-  ];
-  const mulutSenyum = pasang(kepala, garisWajah(senyum, 0.02), cat(HITAM, 0.4));
+  const senyum: [number, number][] = [[-0.135, 0.46], [-0.1, 0.39], [0, 0.355], [0.1, 0.39], [0.135, 0.46]];
+  const mulutSenyum = pasang(kepala, garisWajah(senyum, 0.024), cat(HITAM, 0.4));
   const mulutBuka = new THREE.Group();
-  pasang(mulutBuka, tempelan(zKepala, 0, 0.5, 0.18, 0.2, 0.01, true), new THREE.MeshBasicMaterial({ color: HITAM }));
-  pasang(mulutBuka, tempelan(zKepala, 0, 0.375, 0.09, 0.05, 0.016), new THREE.MeshBasicMaterial({ color: '#F58A94' }));
+  pasang(mulutBuka, tempelan(zKepala, 0, 0.5, 0.17, 0.2, 0.008, true), new THREE.MeshBasicMaterial({ color: '#7E1F30' }));
+  pasang(mulutBuka, tempelan(zKepala, 0, 0.375, 0.1, 0.06, 0.013), cat('#FF7F92', 0.35));
+  const bibir: [number, number][] = [];
+  for (let i = 0; i <= 12; i++) bibir.push([Math.cos((i / 12) * Math.PI) * 0.17, 0.5 - Math.sin((i / 12) * Math.PI) * 0.2]);
+  pasang(mulutBuka, garisWajah([...bibir, [0, 0.49], [0.17, 0.5]], 0.014, 0.008, 60), cat(HITAM, 0.4));
+  // Mulut kucing, seperti huruf w
+  const mulutKucing = pasang(
+    kepala,
+    garisWajah([[-0.14, 0.455], [-0.105, 0.415], [-0.055, 0.41], [0, 0.45], [0.055, 0.41], [0.105, 0.415], [0.14, 0.455]], 0.018),
+    cat(HITAM, 0.4),
+  );
+  mulutKucing.visible = false;
   mulutBuka.visible = false;
   kepala.add(mulutBuka);
 
@@ -237,12 +251,13 @@ export const buatZimo = (): ModelZimo => {
     return g;
   };
 
+  let sabukCelana: THREE.Object3D | null = null;
   const pembuat: Record<string, () => void> = {
     kemeja: () => {
       const g = grup(badan);
       const biru = cat('#5BB8E8', 0.7, true);
-      pasang(g, selubung(0.5, 1.47, 0.035), biru, garisTipis).scale.z = PIPIH;
-      const z: Permukaan = (x, y) => zBadan(x, y) + 0.04;
+      pasang(g, selubung(0.5, 1.47, 0.055), biru, garisTipis).scale.z = PIPIH;
+      const z: Permukaan = (x, y) => zBadan(x, y) + 0.058;
       // Dasi
       const dasi = new THREE.PlaneGeometry(1, 1, 4, 10);
       const p = dasi.attributes.position;
@@ -303,17 +318,14 @@ export const buatZimo = (): ModelZimo => {
       pakaian.get('gaun')!.bagian.push(g);
     },
     celana: () => {
-      const g = grup(badan);
-      const kain = cat('#4F8FD6', 0.8, true);
-      pasang(g, selubung(0.31, 0.72, 0.03), kain, garisTipis).scale.z = PIPIH;
-      for (const s of [-1, 1]) {
-        pasang(g, new THREE.CylinderGeometry(0.275, 0.285, 0.26, 32), kain, garisTipis, [s * 0.31, 0.32, 0]);
-        pasang(g, new THREE.TorusGeometry(0.284, 0.014, 8, 40), cat('#CFE2F8', 0.8), null, [s * 0.31, 0.24, 0]).rotation.x = Math.PI / 2;
-      }
+      const g = grup(gerak);
+      pasang(g, jaringBadan(), bahanKulit('#4F8FD6', 'celana', tulang), bahanGaris(0.018, tulang, true));
+      g.traverse((o) => (o.frustumCulled = false));
       const sabuk = grup(badan);
       pasang(sabuk, selubung(0.66, 0.77, 0.055, 4), cat('#2F66B0', 0.7, true), garisTipis).scale.z = PIPIH;
       pasang(sabuk, kotakBulat(0.12, 0.09, 0.03, 0.02), cat('#F4C91C', 0.3), garisTipis, [0, 0.715, zBadan(0, 0.7) + 0.07]);
       pakaian.get('celana')!.bagian.push(g, sabuk);
+      sabukCelana = sabuk;
     },
     kacamata: () => {
       const g = grup(kepala);
@@ -331,7 +343,7 @@ export const buatZimo = (): ModelZimo => {
     },
     topi: () => {
       const g = grup(kepala);
-      g.position.set(0, 1.37, -0.02);
+      g.position.set(0, 1.33, -0.02);
       g.rotation.x = -0.05;
       const gelap = cat('#2F2F35', 0.6);
       pasang(g, new THREE.CylinderGeometry(0.56, 0.56, 0.055, 48), gelap, garisTipis);
@@ -362,7 +374,7 @@ export const buatZimo = (): ModelZimo => {
     cincin: () => {
       const g = grup(lenganKanan);
       g.position.y = -0.42;
-      pasang(g, new THREE.TorusGeometry(0.168, 0.026, 12, 40), cat('#F4C91C', 0.2), garisTipis).rotation.x = Math.PI / 2;
+      pasang(g, new THREE.TorusGeometry(0.182, 0.026, 12, 40), cat('#F4C91C', 0.2), garisTipis).rotation.x = Math.PI / 2;
       pasang(g, new THREE.OctahedronGeometry(0.078), cat('#7DE3F4', 0.08), garisTipis, [0.02, 0.01, 0.22]);
       pakaian.get('cincin')!.bagian.push(g);
     },
@@ -376,11 +388,13 @@ export const buatZimo = (): ModelZimo => {
 
   let dipakai: string[] = [];
   let menganga = false;
+  let kucing = false;
   const tampilkanMulut = (minta: boolean) => {
     const buka = minta || menganga;
     const lipstik = dipakai.includes('lipstik');
     mulutBuka.visible = buka;
-    mulutSenyum.visible = !buka && !lipstik;
+    mulutKucing.visible = !buka && !lipstik && kucing;
+    mulutSenyum.visible = !buka && !lipstik && !kucing;
     if (lipstik) pakaian.get('lipstik')!.bagian[0].visible = !buka;
   };
 
@@ -395,7 +409,7 @@ export const buatZimo = (): ModelZimo => {
       pakaian.get(k)!.bagian.forEach((b) => (b.visible = true));
     }
     // Baju menutupi ikat pinggang celana
-    if (dipakai.includes('celana') && (dipakai.includes('kemeja') || dipakai.includes('gaun'))) pakaian.get('celana')!.bagian[1].visible = false;
+    if (dipakai.includes('celana') && (dipakai.includes('kemeja') || dipakai.includes('gaun'))) sabukCelana!.visible = false;
     tampilkanMulut(mulutBuka.visible);
   };
 
@@ -411,7 +425,7 @@ export const buatZimo = (): ModelZimo => {
     kepala.position.y = LEHER * sy;
     kepala.scale.setScalar(1 + (sx - 1) * 0.25);
     for (const [g, s] of [[lenganKiri, -1], [lenganKanan, 1]] as const) {
-      g.position.set(s * 0.43 * sx, 1.33 * sy, 0);
+      g.position.set(s * BAHU[0] * sx, BAHU[1] * sy, 0);
       const tebal = 1 + (sx - 1) * 0.6;
       g.scale.set(tebal, 1, tebal);
     }
@@ -429,13 +443,60 @@ export const buatZimo = (): ModelZimo => {
   const LAMA_KUNYAH = 1.7;
   let kedipBerikut = 2.5;
   const LAMA_REAKSI = 1.5;
-  const DIAM = 0.56;
+  const DIAM = 0.8; // tangan melebar dari bawah kepala, seperti gambar asli
+  // Gerakan bergantian: saat menyapa (lambai/jempol) dan saat santai (jalan, miring, kedip)
+  const SAPAAN = ['lambai', 'jempolKanan', 'jempolKiri'] as const;
+  const SANTAI = ['jalan', 'miring', 'kedip'] as const;
+  const LAMA_SANTAI = { jalan: 2.6, miring: 2.2, kedip: 1.6 };
+  type Aksi = 'jalan' | 'miring' | 'kedip';
+  let ke = 0;
+  let keSapa = -1;
+  let aksi: Aksi | null = null;
+  let sisaAksi = 0;
+  let jeda = 1.2;
+  let arah = 1;
+  let berjalan = 0; // 0..1
+  let miring = 0;
+  let langkah = 0;
+  const acung = [0, 0]; // jempol kiri, kanan
+  const aturKucing = (v: boolean) => {
+    if (kucing === v) return;
+    kucing = v;
+    tampilkanMulut(targetSapa > 0 || reaksiKini != null);
+  };
 
   const lembut = (kini: number, tuju: number, dt: number, cepat: number) => kini + (tuju - kini) * (1 - Math.exp(-dt * cepat));
 
   const perbarui = (dt: number) => {
     waktu += dt;
-    menyapa = lembut(menyapa, targetSapa, dt, 7);
+    const sapaan = SAPAAN[Math.max(0, keSapa) % SAPAAN.length];
+    menyapa = lembut(menyapa, sapaan === 'lambai' ? targetSapa : 0, dt, 7);
+
+    const sibuk = targetSapa > 0 || reaksiKini != null || kunyah != null || menganga || ditahan;
+    if (sibuk) {
+      aksi = null;
+      jeda = 0.3;
+    } else if (aksi) {
+      sisaAksi -= dt;
+      if (sisaAksi <= 0) {
+        aksi = null;
+        jeda = 1.8;
+      }
+    } else {
+      jeda -= dt;
+      if (jeda <= 0) {
+        aksi = SANTAI[ke++ % SANTAI.length];
+        sisaAksi = LAMA_SANTAI[aksi];
+        arah = -arah;
+      }
+    }
+    aturKucing(aksi === 'miring' || aksi === 'kedip');
+    berjalan = lembut(berjalan, aksi === 'jalan' ? 1 : 0, dt, 6);
+    miring = lembut(miring, aksi === 'miring' || aksi === 'kedip' ? arah : 0, dt, 6);
+    langkah += dt * 8.5;
+    const jempolReaksi = reaksiKini?.jenis === 'jempol';
+    acung[0] = lembut(acung[0], jempolReaksi || (targetSapa > 0 && sapaan === 'jempolKiri') ? 1 : 0, dt, 8);
+    acung[1] = lembut(acung[1], jempolReaksi || (targetSapa > 0 && sapaan === 'jempolKanan') ? 1 : 0, dt, 8);
     bentuk = bentuk == null ? [...tuju] : [lembut(bentuk[0], tuju[0], dt, 4), lembut(bentuk[1], tuju[1], dt, 4), lembut(bentuk[2], tuju[2], dt, 4)];
 
     // Setelah dilepas: berputar mengikuti laju, lalu kembali menghadap depan
@@ -462,7 +523,7 @@ export const buatZimo = (): ModelZimo => {
       const naik = u < 0.45 ? Math.sin((u / 0.45) * Math.PI) : 0;
       lompat = naik * (reaksiKini.jenis === 'semangat' ? 0.3 : 0.2);
       gepeng = u > 0.45 && u < 0.62 ? Math.sin(((u - 0.45) / 0.17) * Math.PI) * 0.09 : 0;
-      angkatKanan = Math.max(angkatKanan, amplop);
+      if (reaksiKini.jenis !== 'jempol') angkatKanan = Math.max(angkatKanan, amplop);
       if (reaksiKini.jenis === 'semangat') {
         angkatKiri = amplop;
         const v = Math.min(1, u / 0.5);
@@ -471,7 +532,7 @@ export const buatZimo = (): ModelZimo => {
         angkatKiri = amplop;
         besarMata = 1 + amplop * 0.35;
       }
-      kibas = Math.sin(waktu * 13) * 0.3 * amplop;
+      if (reaksiKini.jenis !== 'jempol') kibas = Math.sin(waktu * 13) * 0.3 * amplop;
       if (u >= 1) {
         reaksiKini = null;
         tampilkanMulut(targetSapa > 0);
@@ -500,27 +561,61 @@ export const buatZimo = (): ModelZimo => {
     }
     terapkanBentuk(perut);
 
-    const napas = Math.sin(waktu * 2.5);
-    gerak.position.y = lompat;
-    gerak.scale.set(1 + gepeng * 0.7, 1 - gepeng + napas * 0.006, 1 + gepeng * 0.7);
-    gerak.rotation.y = sudut + putaranReaksi + Math.sin(waktu * 0.9) * 0.32;
-    gerak.rotation.z = Math.sin(waktu * 1.8) * 0.025;
-    kepala.rotation.z = Math.sin(waktu * 1.8 + 0.6) * 0.05;
-    kepala.rotation.x = Math.sin(waktu * 1.3) * 0.03 + angguk;
+    // Jalan: kaki bergantian maju, badan naik turun dan bergoyang mengikuti langkah
+    const kiriKanan = Math.sin(langkah);
+    lompat = lompat * (1 - berjalan) + Math.abs(Math.cos(langkah)) * 0.05 * berjalan;
+    kaki.forEach((k, i) => {
+      const f = i === 0 ? kiriKanan : -kiriKanan;
+      const maju = i === 0 ? Math.cos(langkah) : -Math.cos(langkah);
+      k.rotation.x = -f * 0.62 * berjalan;
+      k.position.y = PINGGUL[1] + Math.max(0, maju) * 0.09 * berjalan;
+    });
 
-    const ayun = Math.sin(waktu * 2.5) * 0.06;
+    const napas = Math.sin(waktu * 2.5);
+    const hadap = Math.sin(waktu * 0.9) * 0.3 * (1 - berjalan) * (1 - 0.6 * Math.abs(miring)) + arah * 0.62 * berjalan;
+    // Lompatan dibatasi supaya topi tidak keluar dari kanvas
+    const ruangTopi = dipakai.includes('topi') ? Math.max(0, 3.66 - kepala.position.y - 1.8 * kepala.scale.y) : 1;
+    gerak.position.y = Math.min(lompat, ruangTopi);
+    gerak.scale.set(1 + gepeng * 0.7, 1 - gepeng + napas * 0.008, 1 + gepeng * 0.7);
+    gerak.rotation.y = sudut + putaranReaksi + hadap;
+    gerak.rotation.z = Math.sin(waktu * 1.8) * 0.025 + kiriKanan * 0.045 * berjalan - miring * 0.05;
+    kepala.rotation.z = Math.sin(waktu * 1.8 + 0.6) * 0.04 - miring * 0.17 - kiriKanan * 0.05 * berjalan;
+    kepala.rotation.x = Math.sin(waktu * 1.3) * 0.03 + angguk;
+    kepala.rotation.y = miring * 0.22 - hadap * 0.25 * berjalan;
+
+    const ayun = Math.sin(waktu * 2.5) * 0.05;
     const NAIK = 2.05;
+    const ACUNG = 1.6;
     // Tangan yang membawa tas diangkat lebih rendah
-    const batasKiri = dipakai.includes('tas') ? 0.35 : 1;
-    const batasKanan = dipakai.includes('koper') ? 0.35 : 1;
-    lenganKiri.rotation.z = -(DIAM + ayun + angkatKiri * batasKiri * (NAIK - DIAM) + kibas * angkatKiri * batasKiri);
-    lenganKanan.rotation.z = DIAM + ayun + angkatKanan * batasKanan * (NAIK - DIAM) + kibas * batasKanan;
+    const bawaTas = [dipakai.includes('tas'), dipakai.includes('koper')];
+    [lenganKiri, lenganKanan].forEach((l, i) => {
+      const s = i === 0 ? -1 : 1;
+      const batas = bawaTas[i] ? 0.35 : 1;
+      const angkat = (i === 0 ? angkatKiri : angkatKanan) * batas;
+      const a = bawaTas[i] ? 0 : acung[i];
+      const naik = DIAM + ayun + angkat * (NAIK - DIAM) + kibas * (i === 0 ? angkatKiri : 1) * batas + berjalan * 0.12;
+      l.rotation.set(
+        (i === 0 ? kiriKanan : -kiriKanan) * 0.6 * berjalan * (1 - a),
+        -s * (0.45 * a + 0.4 * angkat * (1 - a)),
+        s * (naik + (ACUNG + Math.sin(waktu * 7) * 0.07 - naik) * a),
+      );
+      l.scale.y = 1 + 0.26 * angkat * (1 - a) + 0.1 * a; // lengan memanjang sedikit saat terangkat, seperti di gambar
+      jempol[i].visible = a > 0.05;
+      jempol[i].scale.setScalar(Math.max(0.05, a));
+    });
+    perbaruiTulang(tulang, badan, [lenganKiri, lenganKanan], kaki);
     for (const p of pakaian.values()) if (p.tegak) p.tegak.benda.rotation.z = -p.tegak.lengan.rotation.z + Math.sin(waktu * 2.5 + 1) * 0.05;
 
     // Kedip
     if (waktu > kedipBerikut + 0.14) kedipBerikut = waktu + 2.4 + Math.random() * 2.4;
     const tutup = waktu > kedipBerikut && !reaksiKini ? 0.12 : 1;
-    for (const m of mata) m.scale.set(besarMata, besarMata * tutup, 1);
+    mata.forEach((m, i) => {
+      // Kedip sebelah mata, lalu dua-duanya terpejam senang saat memberi jempol
+      const pejam = (aksi === 'kedip' && sisaAksi < 1.25 && sisaAksi > 0.3 && i === (arah > 0 ? 1 : 0)) || (reaksiKini?.jenis === 'jempol' && reaksiKini.t > 0.15);
+      m.visible = !pejam;
+      mataSenyum[i].visible = pejam;
+      m.scale.set(besarMata, besarMata * tutup, 1);
+    });
   };
 
   const buang = () => {
@@ -552,6 +647,7 @@ export const buatZimo = (): ModelZimo => {
       tampilkanMulut(true);
     },
     sapa: (aktif) => {
+      if (aktif && targetSapa === 0) keSapa++;
       targetSapa = aktif ? 1 : 0;
       if (!reaksiKini && kunyah == null) tampilkanMulut(aktif);
     },

@@ -31,7 +31,7 @@ npm run build
 
 - Splash, pilihan bahasa Indonesia/English, login email dan Google, register.
 - Survei gizi 11 langkah, hasil risiko anemia, dan hasil IMT.
-- Beranda dengan Zimo 3D (`src/zimo3d/`), metrik asupan, koin, streak, quest, toko, olahraga, dan pengingat.
+- Beranda dengan Zimo 3D (`src/zimo3d/`; bentuk badannya di `skrip/bentuk-badan.ts`, jalankan `npm run jaring` setelah mengubahnya), metrik asupan, koin, streak, quest, toko, olahraga, dan pengingat.
 - Catat makan manual atau lewat foto yang dikenali AI.
 - 11 mini game (`src/games/`). Tampilan bersama ada di `desain.tsx`, gambar dunia tiap game di `latar.tsx`.
 - Instan (story makanan), teman, dan obrolan (`src/instan/`).

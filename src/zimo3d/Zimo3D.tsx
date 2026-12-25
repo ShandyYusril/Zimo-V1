@@ -11,14 +11,14 @@ import { FONT, W } from '../theme';
 import type { PakaiBaju } from '../types';
 import { T } from '../ui';
 import { ZimoInteraktif } from '../zimo';
-import { buatZimo, type ModelZimo, type Reaksi } from './model';
+import { buatZimo, pasangLampu, type ModelZimo, type Reaksi } from './model';
 
 // Kanvas lebih besar dari tubuh Zimo supaya topi, lambaian, dan lompatan tidak terpotong
 const TINGGI_TUBUH = 3.06;
 const RUANG = 1.3;
 const BAWAH = 0.16;
 const FOV = 26;
-const REAKSI: Reaksi[] = ['kaget', 'lambai', 'semangat'];
+const REAKSI: Reaksi[] = ['jempol', 'kaget', 'lambai', 'semangat'];
 
 type Props = {
   tinggi: number;
@@ -112,13 +112,7 @@ const Panggung3D = ({ tinggi, baju = [], status, aktif = true, balon, kendali, o
       renderer.setClearColor(0x000000, 0);
 
       const scene = new THREE.Scene();
-      scene.add(new THREE.HemisphereLight('#FFFFFF', '#C4F2DD', 2.35));
-      const utama = new THREE.DirectionalLight('#FFF6E0', 1.7);
-      utama.position.set(-2.4, 4.6, 4.2);
-      scene.add(utama);
-      const tepi = new THREE.DirectionalLight('#CFF6FF', 1.1);
-      tepi.position.set(3, 2.5, -2.5);
-      scene.add(tepi);
+      pasangLampu(scene);
 
       const terlihat = TINGGI_TUBUH * RUANG;
       const kamera = new THREE.PerspectiveCamera(FOV, lebarGl / Math.max(1, tinggiGl), 0.1, 50);
